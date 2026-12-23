@@ -33,6 +33,7 @@ import {
 import { purchaseOrderKeys, purchaseOrderFns } from "@/features/purchase-orders/config/constants";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
+import { formatCopyLine, formatQuantityFor200ml } from "@/features/purchase-orders/lib/quantity-format";
 
 const STATUS_CONFIG: Record<string, { label: string; style: string }> = {
   pending:   { label: "Pendiente", style: "bg-amber-500/20 text-amber-400 border border-amber-500/20" },
@@ -75,39 +76,6 @@ type PurchasePriceDifference = {
   productId: number;
   productName: string;
   prices: number[];
-};
-
-const is200mlProduct = (sizeMl?: number | null, productName?: string | null): boolean => {
-  if (sizeMl === 200) return true;
-  if (productName && /200\s*ml/i.test(productName)) return true;
-  return false;
-};
-
-const formatQuantityFor200ml = (
-  quantity: number,
-  batchSize?: number | null,
-  sizeMl?: number | null,
-  productName?: string | null,
-): string | null => {
-  if (!is200mlProduct(sizeMl, productName)) return null;
-  const batch = batchSize && batchSize > 0 ? batchSize : 48;
-  const cajas = Math.floor(quantity / batch);
-  if (cajas === 0) return null;
-  const resto = quantity % batch;
-  if (resto === 0) {
-    return `${cajas} ${cajas === 1 ? "caja" : "cajas"} (${quantity} un)`;
-  }
-  return `${cajas} ${cajas === 1 ? "caja" : "cajas"} + ${resto} un (${quantity} un)`;
-};
-
-const formatCopyLine = (
-  line: { productName: string; quantity: number; buyPriceSupplier: number; sizeMl?: number | null; batchSize?: number | null },
-): string => {
-  const cajasText = formatQuantityFor200ml(line.quantity, line.batchSize, line.sizeMl, line.productName);
-  if (cajasText) {
-    return `• ${line.productName}: ${cajasText} x ${formatChileanPeso(line.buyPriceSupplier)} = ${formatChileanPeso(line.buyPriceSupplier * line.quantity)}`;
-  }
-  return `• ${line.productName}: ${line.quantity} x ${formatChileanPeso(line.buyPriceSupplier)} = ${formatChileanPeso(line.buyPriceSupplier * line.quantity)}`;
 };
 
 const buildConsolidatedLines = (orders: OrderWithLines[]): ConsolidatedLine[] => {
@@ -674,11 +642,19 @@ export default function PurchaseOrderDetailPage() {
                               <span className="text-muted-foreground/70 truncate flex-1 pr-3">
                                 {line.quantity}x {line.productName}
                               </span>
-                              <span className="shrink-0 text-right text-xs text-muted-foreground/70">
-                                <span className="block font-medium text-foreground/80">
-                                  {formatChileanPeso(line.buyPriceSupplier)} c/u
+                              <span className="shrink-0 text-right text-xs text-foreground/80">
+                                <span className="block">
+                                  <span className="font-medium text-foreground/80">
+                                    {formatChileanPeso(line.buyPriceSupplier)}
+                                  </span>{" "}
+                                  compra
                                 </span>
-                                Precio de compra
+                                <span className="block">
+                                  <span className="font-medium text-foreground/80">
+                                    {formatChileanPeso(line.pricePerUnit)}
+                                  </span>{" "}
+                                  venta
+                                </span>
                               </span>
                             </div>
                           ))}

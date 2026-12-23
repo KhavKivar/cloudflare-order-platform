@@ -9,6 +9,7 @@ export const PRODUCT_TYPES = [
   "licor",
   "aguardiente",
   "energy_drink",
+  "otro",
 ] as const;
 
 export type ProductType = (typeof PRODUCT_TYPES)[number];

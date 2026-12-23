@@ -32,7 +32,10 @@ export default function PurchaseOrderSelectPage() {
   });
 
   const ordersDataFiltered = ordersData?.orders.filter(
-    (order) => order.purchaseOrderId === null,
+    (order) =>
+      order.purchaseOrderId === null &&
+      order.status !== "cancelled" &&
+      order.status !== "paid",
   );
 
   const handleToggleOrder = (order: OrderListItem) => {
@@ -128,7 +131,7 @@ export default function PurchaseOrderSelectPage() {
                 key={order.orderId}
                 id={order.orderId}
                 localName={order.localName ?? "Local"}
-                status="pending"
+                status={order.status}
                 createdAt={order.createdAt}
                 items={order.lines.map((item) => ({
                   name: item.productName ?? "Producto",

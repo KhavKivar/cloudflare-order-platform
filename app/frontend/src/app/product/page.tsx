@@ -26,6 +26,7 @@ const TYPE_LABELS: Record<string, string> = {
   licor: "Licor",
   aguardiente: "Aguardiente",
   energy_drink: "Energética",
+  otro: "Otro",
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -37,6 +38,7 @@ const TYPE_COLORS: Record<string, string> = {
   licor: "bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/20",
   aguardiente: "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/20",
   energy_drink: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-500/20",
+  otro: "bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/20",
 };
 
 export default function ProductListPage() {

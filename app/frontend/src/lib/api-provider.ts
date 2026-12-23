@@ -24,7 +24,8 @@ httpClient.interceptors.response.use(
       ? new Promise((resolve) => setTimeout(() => resolve(response), DEV_DELAY_MS))
       : response,
   (error) => {
-    if (error.response?.status === 401) {
+    // Sin conexión se conserva la sesión: la app sigue funcionando con la caché local.
+    if (error.response?.status === 401 && navigator.onLine) {
       localStorage.removeItem("token");
       window.location.href = "/login";
     }

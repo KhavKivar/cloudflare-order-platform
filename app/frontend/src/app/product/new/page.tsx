@@ -19,6 +19,7 @@ import {
   PRODUCT_TYPES,
   type CreateProductDto,
 } from "@/features/products/api/product.schema";
+import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -30,10 +31,12 @@ const TYPE_LABELS: Record<string, string> = {
   licor: "Licor",
   aguardiente: "Aguardiente",
   energy_drink: "Energética",
+  otro: "Otro",
 };
 
 export default function ProductCreatePage() {
   const navigate = useNavigate();
+  const { isOffline } = useOfflineStatus();
   const queryClient = useQueryClient();
 
   const form = useForm<CreateProductDto>({
@@ -246,8 +249,15 @@ export default function ProductCreatePage() {
       {/* Sticky CTA */}
       <div className="fixed bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent px-5 pt-6 pb-6">
         <button
-          onClick={handleSubmit((data) => mutate(data))}
-          disabled={isPending}
+          onClick={() => {
+            if (isOffline) {
+              toast.error("Esta acción requiere conexión a internet");
+              return;
+            }
+            handleSubmit((data) => mutate(data))();
+          }}
+          disabled={isOffline || isPending}
+          title={isOffline ? "Sin conexión" : undefined}
           className="w-full h-[58px] rounded-2xl bg-primary hover:bg-primary/90 disabled:opacity-50 text-white font-black text-[15px] shadow-[0_8px_25px_rgba(216,19,53,0.25)] transition-all flex items-center justify-center gap-2"
         >
           {isPending ? (

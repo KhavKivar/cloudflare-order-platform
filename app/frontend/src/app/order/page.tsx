@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, ShoppingBag, X } from "lucide-react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
+import axios from "axios";
 import { useRef, useState } from "react";
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -26,6 +27,7 @@ export default function OrdersListPage() {
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
   const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null);
+  const [deleteDialogOrderId, setDeleteDialogOrderId] = useState<number | null>(null);
 
   const debouncedSearch = useDebounce(search, 400);
 
@@ -66,13 +68,14 @@ export default function OrdersListPage() {
     onSuccess: () => {
       toast.success("Pedido eliminado correctamente");
       queryClient.invalidateQueries({ queryKey: queryKeys.orders });
+      setDeleteDialogOrderId(null);
     },
     onSettled: () => setDeletingOrderId(null),
     onError: (mutationError) => {
       const message =
-        mutationError instanceof Error
-          ? mutationError.message
-          : "No se pudo eliminar el pedido.";
+        (axios.isAxiosError(mutationError) ? mutationError.response?.data?.message : undefined) ||
+        (mutationError instanceof Error ? mutationError.message : undefined) ||
+        "No se pudo eliminar el pedido.";
       toast.error(message);
     },
   });
@@ -95,6 +98,10 @@ export default function OrdersListPage() {
     if (deleteMutation.isPending) return;
     if (isOffline) {
       toast.error("Esta acción requiere conexión a internet");
+      return;
+    }
+    if (order.purchaseOrderId) {
+      toast.error("No se puede eliminar un pedido asociado a una orden de compra");
       return;
     }
     setDeletingOrderId(order.orderId);
@@ -345,6 +352,10 @@ export default function OrdersListPage() {
                   isSelected={false}
                   isUpdating={updatingOrderId === order.orderId}
                   isDeleting={deletingOrderId === order.orderId}
+                  deleteDialogOpen={deleteDialogOrderId === order.orderId}
+                  onDeleteDialogOpenChange={(open) =>
+                    setDeleteDialogOrderId(open ? order.orderId : null)
+                  }
                 />
               </div>
             );

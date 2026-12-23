@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router";
 
 import Navbar from "@/components/navbar/navbar";
 import { Toaster } from "@/components/ui/sonner";
+import { UpdatePrompt } from "@/components/update-prompt";
 
 type NavbarConfig = {
   title: string;
@@ -151,6 +152,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen">
       <Toaster position="bottom-center" />
+      <UpdatePrompt />
       <Navbar
         title={navbarConfig.title}
         subtitle={navbarConfig.subtitle}

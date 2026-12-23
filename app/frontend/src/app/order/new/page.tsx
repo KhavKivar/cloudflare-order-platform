@@ -9,6 +9,7 @@ import {
   queryFns,
   type ProductsResponse,
 } from "@/features/orders/config/constants";
+import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -46,6 +47,7 @@ type ClientQuery = { clients: Client[] };
 
 export default function OrdersPage() {
   const navigate = useNavigate();
+  const { isOffline } = useOfflineStatus();
   const location = useLocation();
   const queryClient = useQueryClient();
   const {
@@ -193,6 +195,10 @@ export default function OrdersPage() {
   };
 
   const handleCreateOrder = () => {
+    if (isOffline) {
+      toast.error("Esta acción requiere conexión a internet");
+      return;
+    }
     if (order.items.length === 0) {
       toast.error("Debes agregar al menos un producto");
       return;
@@ -570,7 +576,8 @@ export default function OrdersPage() {
 
           <Button
             onClick={handleCreateOrder}
-            disabled={mutation.isPending || orderItems.length === 0}
+            disabled={isOffline || mutation.isPending || orderItems.length === 0}
+            title={isOffline ? "Sin conexión" : undefined}
             className="w-full h-14 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-base shadow-lg shadow-primary/20 disabled:opacity-40"
           >
             {mutation.isPending ? (

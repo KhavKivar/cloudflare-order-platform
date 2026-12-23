@@ -9,17 +9,19 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useOfflineStatus } from "@/hooks/use-offline";
 import { formatChileanPeso } from "@/utils/format-currency";
 import {
   Calendar,
   ChevronDown,
+  ClipboardCheck,
   Copy,
   Loader2,
   Pencil,
   Trash2,
   TrendingUp,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 type OrderLine = {
@@ -35,6 +37,9 @@ type OrderCardProps = {
   status: "pending" | "paid" | "delivered" | "delivered_paid" | "cancelled";
   createdAt: string;
   items: OrderLine[];
+  purchaseOrderId?: number | null;
+  deleteDialogOpen?: boolean;
+  onDeleteDialogOpenChange?: (open: boolean) => void;
   onEdit?: (orderId: number) => void;
   onDelete?: (orderId: number) => void;
   onClick?: () => void;
@@ -45,7 +50,7 @@ type OrderCardProps = {
 
 const STATUS_LABELS: Record<OrderCardProps["status"], string> = {
   pending: "Pendiente",
-  paid: "Pagado",
+  paid: "Sin OC",
   delivered: "Entregado",
   delivered_paid: "Completado",
   cancelled: "Cancelado",
@@ -53,7 +58,7 @@ const STATUS_LABELS: Record<OrderCardProps["status"], string> = {
 
 const STATUS_STYLES: Record<OrderCardProps["status"], string> = {
   pending: "bg-warning/15 text-warning",
-  paid: "bg-primary/10 text-primary",
+  paid: "bg-slate-200 text-slate-600",
   delivered: "bg-emerald/10 text-emerald",
   delivered_paid: "bg-primary/10 text-primary",
   cancelled: "bg-destructive/10 text-destructive",
@@ -61,14 +66,14 @@ const STATUS_STYLES: Record<OrderCardProps["status"], string> = {
 
 const STATUS_ACCENT: Record<OrderCardProps["status"], string> = {
   pending: "border-l-warning",
-  paid: "border-l-primary",
+  paid: "border-l-slate-400",
   delivered: "border-l-emerald",
   delivered_paid: "border-l-primary",
   cancelled: "border-l-border",
 };
 
 const SEGMENTED_OPTIONS: {
-  value: "pending" | "paid" | "delivered" | "delivered_paid";
+  value: "pending" | "cancelled" | "paid" | "delivered_paid";
   label: string;
   activeClass: string;
 }[] = [
@@ -78,14 +83,14 @@ const SEGMENTED_OPTIONS: {
     activeClass: "bg-warning/15 text-warning",
   },
   {
-    value: "paid",
-    label: "Pagado",
-    activeClass: "bg-primary/10 text-primary",
+    value: "cancelled",
+    label: "Cancelado",
+    activeClass: "bg-destructive/10 text-destructive",
   },
   {
-    value: "delivered",
-    label: "Entregado",
-    activeClass: "bg-emerald/10 text-emerald",
+    value: "paid",
+    label: "Sin OC",
+    activeClass: "bg-slate-200 text-slate-600",
   },
   {
     value: "delivered_paid",
@@ -94,7 +99,11 @@ const SEGMENTED_OPTIONS: {
   },
 ];
 
-const SWITCHABLE_STATUSES = new Set(["pending", "paid", "delivered", "delivered_paid"]);
+const SWITCHABLE_STATUSES = new Set(["pending", "cancelled", "delivered_paid", "paid"]);
+
+const OFFLINE_MESSAGE = "Esta acción requiere conexión a internet";
+const LINKED_TO_PURCHASE_ORDER_MESSAGE =
+  "No se puede eliminar un pedido asociado a una orden de compra";
 
 export default function OrderCard({
   id,
@@ -102,9 +111,12 @@ export default function OrderCard({
   status,
   createdAt,
   items,
+  purchaseOrderId,
   isSelected,
   isUpdating = false,
   isDeleting = false,
+  deleteDialogOpen,
+  onDeleteDialogOpenChange,
   onEdit,
   onClick,
   onDelete,
@@ -116,6 +128,23 @@ export default function OrderCard({
   ) => void;
 }) {
   const [showStrip, setShowStrip] = useState(false);
+  const [internalDeleteOpen, setInternalDeleteOpen] = useState(false);
+  const isDeleteOpen = deleteDialogOpen ?? internalDeleteOpen;
+  const setDeleteOpen = onDeleteDialogOpenChange ?? setInternalDeleteOpen;
+  const { isOffline } = useOfflineStatus();
+
+  const handleDelete = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isOffline) {
+      toast.error(OFFLINE_MESSAGE);
+      return;
+    }
+    if (purchaseOrderId) {
+      toast.error(LINKED_TO_PURCHASE_ORDER_MESSAGE);
+      return;
+    }
+    onDelete?.(id);
+  };
 
   const total = items.reduce(
     (sum, item) => sum + item.pricePerUnit * item.quantity,
@@ -129,11 +158,6 @@ export default function OrderCard({
   );
 
   const canSwitchStatus = !!(onStatusChange && SWITCHABLE_STATUSES.has(status));
-
-  // Auto-collapse strip after a successful status update
-  useEffect(() => {
-    setShowStrip(false);
-  }, [status]);
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -174,9 +198,17 @@ export default function OrderCard({
         {/* HEADER */}
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-0.5 min-w-0">
-            <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted-foreground/50">
-              Pedido #{id}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-[9px] font-black uppercase tracking-[0.25em] text-muted-foreground/50">
+                Pedido #{id}
+              </p>
+              {purchaseOrderId && (
+                <div className="flex items-center gap-1 bg-primary/10 px-1.5 py-0.5 rounded-full text-primary">
+                  <ClipboardCheck className="h-2.5 w-2.5 shrink-0" />
+                  <span className="text-[8px] font-black tracking-tight">OC</span>
+                </div>
+              )}
+            </div>
             <h3 className="text-xl font-black text-foreground leading-snug tracking-tight">
               {localName}
             </h3>
@@ -280,8 +312,21 @@ export default function OrderCard({
                   <Pencil className="h-3 w-3" />
                 </Button>
               )}
-              {onDelete && (
-                <Dialog>
+              {onDelete &&
+                (purchaseOrderId ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 rounded-full opacity-40 hover:opacity-100 text-destructive hover:bg-destructive/10"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toast.error(LINKED_TO_PURCHASE_ORDER_MESSAGE);
+                    }}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                ) : (
+                <Dialog open={isDeleteOpen} onOpenChange={setDeleteOpen}>
                   <DialogTrigger asChild>
                     <Button
                       variant="ghost"
@@ -312,12 +357,10 @@ export default function OrderCard({
                     <div className="flex flex-col gap-2">
                       <Button
                         variant="destructive"
-                        disabled={isDeleting}
+                        disabled={isOffline || isDeleting}
+                        title={isOffline ? "Sin conexión" : undefined}
                         className="h-11 rounded-xl font-bold"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(id);
-                        }}
+                        onClick={handleDelete}
                       >
                         {isDeleting ? (
                           <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -332,7 +375,7 @@ export default function OrderCard({
                     </div>
                   </DialogContent>
                 </Dialog>
-              )}
+                ))}
             </div>
           </div>
           <div className="text-right">
@@ -361,11 +404,16 @@ export default function OrderCard({
               <button
                 key={option.value}
                 type="button"
-                disabled={isUpdating || isActive}
+                disabled={isOffline || isUpdating || isActive}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (isOffline) {
+                    toast.error(OFFLINE_MESSAGE);
+                    return;
+                  }
                   if (!isUpdating && !isActive) {
-                    onStatusChange!(id, option.value);
+                    onStatusChange?.(id, option.value);
+                    setShowStrip(false);
                   }
                 }}
                 className={cn(

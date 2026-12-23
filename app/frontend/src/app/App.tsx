@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider, type Persister } from "@tanstack/react-query-persist-client";
 import { Navigate, Route, Routes } from "react-router";
 import ClientCreatePage from "./client/new/page";
 import ClientListPage from "./client/page";
@@ -23,10 +24,37 @@ import StatsPage from "./stats/page";
 import LoginPage from "./login/page";
 import { AuthGuard } from "../features/auth/components/AuthGuard";
 
-const queryClient = new QueryClient();
+const QUERY_CACHE_KEY = "tanstack-query-cache";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 20 * 1000,
+      gcTime: 24 * 60 * 60 * 1000,
+      networkMode: "offlineFirst",
+      refetchOnMount: true,
+      refetchInterval: 60 * 1000,
+    },
+  },
+});
+
+// La caché de consultas se guarda en localStorage para que la app abra sin conexión.
+const persister: Persister = {
+  persistClient: async (client) => {
+    localStorage.setItem(QUERY_CACHE_KEY, JSON.stringify(client));
+  },
+  restoreClient: async () => {
+    const cached = localStorage.getItem(QUERY_CACHE_KEY);
+    return cached ? JSON.parse(cached) : undefined;
+  },
+  removeClient: async () => {
+    localStorage.removeItem(QUERY_CACHE_KEY);
+  },
+};
+
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
 
@@ -62,7 +90,7 @@ function App() {
           </Route>
         </Route>
       </Routes>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
 }
 

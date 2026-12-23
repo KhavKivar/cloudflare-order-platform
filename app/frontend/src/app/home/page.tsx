@@ -89,6 +89,10 @@ export default function Home() {
   const lastMonthStart = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, "0")}-01`;
   const lastMonthEnd = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, "0")}-${String(new Date(now.getFullYear(), now.getMonth(), 0).getDate()).padStart(2, "0")}`;
 
+  const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  const thisMonthName = MONTH_NAMES[now.getMonth()];
+  const lastMonthName = MONTH_NAMES[lastMonthDate.getMonth()];
+
   const thisMonthRevenue =
     revenueData?.revenue
       .filter((r) => r.day >= thisMonthStart)
@@ -112,7 +116,7 @@ export default function Home() {
                 <div>
                   <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground/60 mb-0.5">
                     <TrendingUp className="h-3 w-3" />
-                    <span>Ganancia este mes</span>
+                    <span>Ganancia este mes ({thisMonthName})</span>
                   </div>
                   <p className="text-2xl font-black tracking-tighter text-foreground sm:text-4xl">
                     {formatChileanPeso(thisMonthRevenue)}
@@ -122,7 +126,7 @@ export default function Home() {
                   <div>
                     <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground/60 mb-0.5">
                       <BarChart3 className="h-3 w-3" />
-                      <span>Ganancia mes anterior</span>
+                      <span>Ganancia mes anterior ({lastMonthName})</span>
                     </div>
                     <p className="text-lg font-black tracking-tighter text-muted-foreground/80 sm:text-3xl">
                       {formatChileanPeso(lastMonthRevenue)}

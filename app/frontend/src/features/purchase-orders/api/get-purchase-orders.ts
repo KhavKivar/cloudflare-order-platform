@@ -6,6 +6,8 @@ export type PurchaseOrderLine = {
   sellPriceClient: number;
   quantity: number;
   productName: string | null;
+  sizeMl?: number | null;
+  batchSize?: number | null;
 };
 
 export type PurchaseOrderListItem = {

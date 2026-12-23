@@ -11,6 +11,7 @@ import type { OrderCreateDto } from "@/features/orders/api/order.schema";
 import type { Product } from "@/features/orders/api/product.schema";
 import { updateOrder } from "@/features/orders/api/update-order";
 import { useOrderDraftStore } from "@/features/orders/state/use-order-draft";
+import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -47,6 +48,7 @@ type ClientQuery = { clients: Client[] };
 
 export default function OrdersEditPage() {
   const navigate = useNavigate();
+  const { isOffline } = useOfflineStatus();
   const { id } = useParams();
   const orderId = Number(id);
   const isOrderIdValid = Number.isFinite(orderId) && orderId > 0;
@@ -210,6 +212,10 @@ export default function OrdersEditPage() {
   const handleUpdateOrder = () => {
     if (!isOrderIdValid || order.items.length === 0) {
       toast.error("El pedido debe tener al menos un producto");
+      return;
+    }
+    if (isOffline) {
+      toast.error("Esta acción requiere conexión a internet");
       return;
     }
     updateMutation.mutate(order);
@@ -489,7 +495,8 @@ export default function OrdersEditPage() {
 
           <Button
             onClick={handleUpdateOrder}
-            disabled={updateMutation.isPending || orderItems.length === 0}
+            disabled={isOffline || updateMutation.isPending || orderItems.length === 0}
+            title={isOffline ? "Sin conexión" : undefined}
             className="w-full h-14 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-base shadow-lg shadow-primary/20 disabled:opacity-40"
           >
             {updateMutation.isPending ? (

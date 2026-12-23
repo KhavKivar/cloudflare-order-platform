@@ -2,6 +2,7 @@ import {
   createClient,
   CreateClientDtoSchema,
 } from "@/features/client/api/create-client";
+import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import { z } from "zod";
 type FormFields = z.input<typeof CreateClientDtoSchema>;
 
 export default function NewClientPage() {
+  const { isOffline } = useOfflineStatus();
   const {
     register,
     handleSubmit,
@@ -34,6 +36,10 @@ export default function NewClientPage() {
   });
 
   const onSubmit: SubmitHandler<FormFields> = (data) => {
+    if (isOffline) {
+      toast.error("Esta acción requiere conexión a internet");
+      return;
+    }
     const phone = `56${data.phone}`;
     mutate({ ...data, phone, phoneId: phone });
   };
@@ -196,7 +202,13 @@ export default function NewClientPage() {
       <div className="fixed bottom-0 left-0 right-0 z-40 px-5 pb-8 pt-10 bg-gradient-to-t from-background via-background/95 to-transparent pointer-events-none">
         <button
           type="button"
-          onClick={handleSubmit(onSubmit)}
+          onClick={() => {
+            if (isOffline) {
+              toast.error("Esta acción requiere conexión a internet");
+              return;
+            }
+            handleSubmit(onSubmit)();
+          }}
           disabled={isPending}
           className={cn(
             "pointer-events-auto w-full h-[58px] rounded-2xl text-white text-[16px] font-bold tracking-wide",
@@ -204,6 +216,7 @@ export default function NewClientPage() {
             "shadow-[0_8px_25px_rgba(216,19,53,0.25)] border border-primary/40",
             "transition-all duration-200 flex items-center justify-center gap-2.5",
             isPending && "opacity-80 pointer-events-none",
+            isOffline && "opacity-50 cursor-not-allowed",
           )}
         >
           {isPending ? (

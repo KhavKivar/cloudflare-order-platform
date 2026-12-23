@@ -44,6 +44,7 @@ import { Input } from "@/components/ui/input";
 import type { Client } from "@/features/client/api/client.schema";
 import { deleteClient } from "@/features/client/api/delete-client";
 import { getClients } from "@/features/client/api/get-clients";
+import { useOfflineStatus } from "@/hooks/use-offline";
 import {
   updateClient,
   UpdateClientDtoSchema,
@@ -53,6 +54,7 @@ import {
 export default function ClientsAllPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { isOffline } = useOfflineStatus();
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [isEditOpen, setEditOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -126,12 +128,19 @@ export default function ClientsAllPage() {
   };
 
   const handleDelete = (client: Client) => {
-    if (deleteMutation.isPending) return;
+    if (deleteMutation.isPending || isOffline) {
+      if (isOffline) toast.error("Esta acción requiere conexión a internet");
+      return;
+    }
     deleteMutation.mutate(client.id);
   };
 
   const onSubmit: SubmitHandler<UpdateClientDto> = (formData) => {
     if (!editingClient) return;
+    if (isOffline) {
+      toast.error("Esta acción requiere conexión a internet");
+      return;
+    }
     updateMutation.mutate({
       id: editingClient.id,
       data: { ...formData, phoneId: formData.phone },
@@ -336,6 +345,8 @@ export default function ClientsAllPage() {
                       </DialogClose>
                       <Button
                         variant="destructive"
+                        disabled={isOffline || deleteMutation.isPending}
+                        title={isOffline ? "Sin conexión" : undefined}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDelete(client);
@@ -451,7 +462,12 @@ export default function ClientsAllPage() {
                     Cancelar
                   </Button>
                 </DialogClose>
-                <Button type="submit" disabled={updateMutation.isPending} className="h-11 rounded-xl">
+                <Button
+                  type="submit"
+                  disabled={isOffline || updateMutation.isPending}
+                  title={isOffline ? "Sin conexión" : undefined}
+                  className="h-11 rounded-xl"
+                >
                   {updateMutation.isPending ? "Guardando..." : "Guardar Cambios"}
                 </Button>
               </div>

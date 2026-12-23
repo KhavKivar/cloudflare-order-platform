@@ -8,10 +8,10 @@ import {
   Package,
   Plus,
   Receipt,
-  RefreshCw,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useOfflineStatus } from "@/hooks/use-offline";
@@ -40,6 +40,7 @@ import {
 import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
+import { formatCopyLine, formatQuantityFor200ml } from "@/features/purchase-orders/lib/quantity-format";
 
 const SWITCHABLE_STATUSES = new Set(["pending", "received", "paid"]);
 
@@ -98,12 +99,13 @@ export default function PurchaseOrdersListPage() {
     onSuccess: () => {
       toast.success("Orden de compra eliminada correctamente");
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      setDeleteDialogOrderId(null);
     },
     onError: (mutationError) => {
       const message =
-        mutationError instanceof Error
-          ? mutationError.message
-          : "No se pudo eliminar la orden de compra.";
+        (axios.isAxiosError(mutationError) ? mutationError.response?.data?.message : undefined) ||
+        (mutationError instanceof Error ? mutationError.message : undefined) ||
+        "No se pudo eliminar la orden de compra.";
       toast.error(message);
     },
     onSettled: () => setDeletingOrderId(null),
@@ -119,9 +121,24 @@ export default function PurchaseOrdersListPage() {
     deleteMutation.mutate(orderId);
   };
 
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) fetchNextPage();
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
   const [openStripId, setOpenStripId] = useState<number | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
   const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null);
+  const [deleteDialogOrderId, setDeleteDialogOrderId] = useState<number | null>(null);
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: PurchaseOrderStatus }) =>
@@ -151,7 +168,7 @@ export default function PurchaseOrdersListPage() {
   const handleCopy = (order: PurchaseOrderListItem, total: number) => {
     const groupedLines = order.lines.reduce(
       (acc: Record<string, PurchaseOrderLine>, line) => {
-        const key = `${line.productId}-${line.productName}-${line.buyPriceSupplier}`;
+        const key = `${line.productId}-${line.productName}-${line.buyPriceSupplier}-${line.sizeMl}-${line.batchSize}`;
         if (!acc[key]) {
           acc[key] = { ...line };
         } else {
@@ -166,9 +183,8 @@ export default function PurchaseOrdersListPage() {
       `📦 Orden de Compra #${order.purchaseOrderId}`,
       `🗓️ Fecha: ${new Date(order.createdAt).toLocaleDateString("es-CL")}`,
       "",
-      ...Object.values(groupedLines).map(
-        (line: PurchaseOrderLine) =>
-          `• ${line.productName ?? "Producto"}: ${line.quantity} x ${formatChileanPeso(line.buyPriceSupplier)} = ${formatChileanPeso(line.buyPriceSupplier * line.quantity)}`,
+      ...Object.values(groupedLines).map((line: PurchaseOrderLine) =>
+        formatCopyLine({ ...line, productName: line.productName ?? "Producto" }),
       ),
       "",
       `💰 Total: ${formatChileanPeso(total)}`,
@@ -315,7 +331,12 @@ export default function PurchaseOrdersListPage() {
                         <Copy className="h-3.5 w-3.5" />
                       </Button>
 
-                      <Dialog>
+                      <Dialog
+                        open={deleteDialogOrderId === order.purchaseOrderId}
+                        onOpenChange={(open) =>
+                          setDeleteDialogOrderId(open ? order.purchaseOrderId : null)
+                        }
+                      >
                         <DialogTrigger asChild>
                           <Button
                             variant="ghost"
@@ -370,7 +391,9 @@ export default function PurchaseOrdersListPage() {
                         {line.productName ?? "Producto"}
                       </p>
                       <p className="text-sm text-muted-foreground/70 shrink-0">
-                        {line.quantity} × {formatChileanPeso(line.buyPriceSupplier)}
+                        {formatQuantityFor200ml(line.quantity, line.batchSize, line.sizeMl, line.productName) ??
+                          `${line.quantity} ×`}{" "}
+                        {formatChileanPeso(line.buyPriceSupplier)}
                       </p>
                     </div>
                   ))}
@@ -434,19 +457,11 @@ export default function PurchaseOrdersListPage() {
             </div>
           )}
 
-          {hasNextPage && (
-            <button
-              onClick={() => fetchNextPage()}
-              disabled={isFetchingNextPage}
-              className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl border border-border/40 text-sm font-bold text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors disabled:opacity-50"
-            >
-              {isFetchingNextPage ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <RefreshCw className="h-4 w-4" />
-              )}
-              {isFetchingNextPage ? "Cargando..." : "Cargar más"}
-            </button>
+          <div ref={loadMoreRef} />
+          {isFetchingNextPage && (
+            <div className="flex items-center justify-center py-4">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground/40" />
+            </div>
           )}
         </section>
       </div>

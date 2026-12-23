@@ -1,3 +1,4 @@
+import { OfflineBanner } from "@/components/offline-banner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Moon, Sun } from "lucide-react";
@@ -78,6 +79,7 @@ export default function Navbar({
           {action && <div className="flex items-center">{action}</div>}
         </div>
       </div>
+      <OfflineBanner />
     </nav>
   );
 }

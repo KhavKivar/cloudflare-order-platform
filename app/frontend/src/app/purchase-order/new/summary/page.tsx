@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { createPurchaseOrder } from "@/features/purchase-orders/api/create-purchase-orders";
 import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { useAppSelector } from "@/hooks/redux.hooks";
+import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 
@@ -33,6 +34,7 @@ type PurchaseItem = {
 
 export default function PurchaseOrderSummaryPage() {
   const navigate = useNavigate();
+  const { isOffline } = useOfflineStatus();
   const dispatch = useDispatch();
   const selectedOrders = useAppSelector(selectedPurchaseOrder);
 
@@ -56,6 +58,7 @@ export default function PurchaseOrderSummaryPage() {
 
       queryClient.setQueryData<PurchaseOrdersResponse>(purchaseOrderKeys.all, (old) => ({
         orders: [optimisticOrder, ...(old?.orders ?? [])],
+        nextCursor: old?.nextCursor ?? null,
       }));
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
 
@@ -100,6 +103,10 @@ export default function PurchaseOrderSummaryPage() {
   );
 
   const handleCreatePurchaseOrder = () => {
+    if (isOffline) {
+      toast.error("Esta acción requiere conexión a internet");
+      return;
+    }
     if (purchaseItems.length === 0 || purchaseOrderMutation.isPending) return;
     purchaseOrderMutation.mutate({
       orderListIds: selectedOrders.map((order) => order.orderId),
@@ -255,7 +262,8 @@ export default function PurchaseOrderSummaryPage() {
           </div>
           <Button
             onClick={handleCreatePurchaseOrder}
-            disabled={purchaseItems.length === 0 || purchaseOrderMutation.isPending}
+            disabled={isOffline || purchaseItems.length === 0 || purchaseOrderMutation.isPending}
+            title={isOffline ? "Sin conexión" : undefined}
             className="flex-1 h-12 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-lg shadow-primary/20 disabled:opacity-40"
           >
             {purchaseOrderMutation.isPending ? (
