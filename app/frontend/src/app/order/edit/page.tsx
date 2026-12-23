@@ -339,10 +339,10 @@ export default function OrdersEditPage() {
                 )}
               >
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/50">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/50">
                     <Package className={cn("size-4", selectProduct ? "text-primary" : "text-muted-foreground/50")} />
                   </div>
-                  <span className={cn("text-base truncate", selectProduct ? "text-foreground font-bold" : "text-muted-foreground/60")}>
+                  <span className={cn("text-base break-words", selectProduct ? "text-foreground font-bold" : "text-muted-foreground/60")}>
                     {selectProduct?.name ?? "Buscar producto..."}
                   </span>
                 </div>
@@ -441,7 +441,7 @@ export default function OrdersEditPage() {
                   className="flex items-center justify-between py-3.5 px-4 bg-card border border-border/40 shadow-sm dark:shadow-none rounded-xl"
                 >
                   <div className="flex flex-col gap-0.5 flex-1 min-w-0 pr-3">
-                    <span className="font-bold text-base text-foreground truncate">{item.name}</span>
+                    <span className="font-bold text-base text-foreground break-words">{item.name}</span>
                     <span className="text-sm text-muted-foreground/70 font-mono">
                       {item.quantity} × {formatChileanPeso(item.pricePerUnit)}
                     </span>

@@ -103,7 +103,7 @@ export default function SelectProductPage() {
                   <Package className="size-4 text-purple-400" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-sm text-foreground truncate leading-tight">
+                  <p className="font-bold text-sm text-foreground break-words leading-tight">
                     {product.name}
                   </p>
                   <p className="text-xs text-muted-foreground/50 mt-0.5">

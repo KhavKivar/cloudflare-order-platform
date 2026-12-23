@@ -177,7 +177,7 @@ function ProductCard({
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card shadow-sm p-4">
       <div className="flex-1 min-w-0">
-        <p className="font-bold text-sm text-foreground leading-tight truncate">
+        <p className="font-bold text-sm text-foreground leading-tight break-words">
           {product.name}
         </p>
         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
