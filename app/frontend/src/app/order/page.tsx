@@ -11,6 +11,7 @@ import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { matchesSearch } from "@/utils/search";
 import { deleteOrder } from "@/features/orders/api/delete-order";
 import { getOrders, type OrderListItem, type OrdersResponse } from "@/features/orders/api/get-orders";
 import { type OrderStatus, updateOrderStatus } from "@/features/orders/api/update-order-status";
@@ -45,18 +46,11 @@ export default function OrdersListPage() {
       }
     }
 
-    const term = debouncedSearch.trim().toLowerCase();
-    if (term) {
-      if (searchByProduct) {
-        const hasMatch = order.lines.some((l) =>
-          l.productName?.toLowerCase().includes(term),
-        );
-        if (!hasMatch) return false;
-      } else {
-        const matchesName = order.localName?.toLowerCase().includes(term);
-        const matchesId = String(order.orderId).includes(term);
-        if (!matchesName && !matchesId) return false;
-      }
+    if (debouncedSearch.trim()) {
+      const matches = searchByProduct
+        ? order.lines.some((l) => matchesSearch(debouncedSearch, l.productName))
+        : matchesSearch(debouncedSearch, order.localName, String(order.orderId));
+      if (!matches) return false;
     }
 
     return true;

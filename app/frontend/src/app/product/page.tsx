@@ -13,9 +13,11 @@ import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { getProducts } from "@/features/products/api/get-products";
+import { CopyProductsDialog } from "@/features/products/components/copy-products-dialog";
 import type { Product } from "@/features/products/api/product.schema";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
+import { matchesSearch } from "@/utils/search";
 
 const TYPE_LABELS: Record<string, string> = {
   whisky: "Whisky",
@@ -28,6 +30,8 @@ const TYPE_LABELS: Record<string, string> = {
   energy_drink: "Energética",
   otro: "Otro",
 };
+
+const typeLabel = (type: string) => TYPE_LABELS[type] ?? type;
 
 const TYPE_COLORS: Record<string, string> = {
   whisky: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/20",
@@ -61,13 +65,7 @@ export default function ProductListPage() {
 
   const filtered = useMemo(() => {
     const products = data?.products ?? [];
-    if (!search.trim()) return products;
-    const q = search.toLowerCase();
-    return products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        (TYPE_LABELS[p.type] ?? p.type).toLowerCase().includes(q),
-    );
+    return products.filter((p) => matchesSearch(search, p.name, typeLabel(p.type)));
   }, [data, search]);
 
   return (
@@ -88,6 +86,9 @@ export default function ProductListPage() {
                 </p>
               )}
             </div>
+            {data && data.products.length > 0 && (
+              <CopyProductsDialog products={data.products} typeLabel={typeLabel} />
+            )}
             <button
               onClick={() => navigate("/product/new")}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20 transition-colors"
@@ -172,7 +173,6 @@ function ProductCard({
   onEdit: () => void;
 }) {
   const typeColor = TYPE_COLORS[product.type] ?? "bg-muted/30 text-muted-foreground border-border/20";
-  const typeLabel = TYPE_LABELS[product.type] ?? product.type;
 
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card shadow-sm p-4">
@@ -187,7 +187,7 @@ function ProductCard({
               typeColor,
             )}
           >
-            {typeLabel}
+            {typeLabel(product.type)}
           </span>
           {product.sizeMl && (
             <span className="text-[11px] text-muted-foreground/50 font-medium">

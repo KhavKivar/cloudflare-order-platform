@@ -6,6 +6,7 @@ import { Package, Search } from "lucide-react";
 import httpClient from "@/lib/api-provider";
 import type { Product } from "@/features/orders/api/product.schema";
 import { formatChileanPeso } from "@/utils/format-currency";
+import { matchesSearch } from "@/utils/search";
 import { useOrderDraftStore } from "@/features/orders/state/use-order-draft";
 
 type ProductQuery = { products: Product[] };
@@ -27,14 +28,10 @@ export default function SelectProductPage() {
     return () => clearTimeout(id);
   }, []);
 
-  const normalizeText = (str: string) =>
-    str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
   const filtered = useMemo(() => {
     if (!data?.products) return [];
-    if (!search.trim()) return data.products;
-    const q = normalizeText(search);
-    return data.products.filter((p) => normalizeText(p.name).includes(q));
+    return data.products.filter((p) => matchesSearch(search, p.name));
   }, [data?.products, search]);
 
   const handleSelect = (product: Product) => {

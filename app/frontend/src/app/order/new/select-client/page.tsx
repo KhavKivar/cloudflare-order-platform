@@ -5,6 +5,7 @@ import { Search, Users } from "lucide-react";
 
 import httpClient from "@/lib/api-provider";
 import type { Client } from "@/features/client/api/client.schema";
+import { matchesSearch } from "@/utils/search";
 import { useOrderDraftStore } from "@/features/orders/state/use-order-draft";
 
 type ClientQuery = { clients: Client[] };
@@ -41,14 +42,10 @@ export default function SelectClientPage() {
     return () => clearTimeout(id);
   }, []);
 
-  const normalizeText = (str: string) =>
-    str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
   const filtered = useMemo(() => {
     if (!data?.clients) return [];
-    if (!search.trim()) return data.clients;
-    const q = normalizeText(search);
-    return data.clients.filter((c) => normalizeText(c.localName).includes(q));
+    return data.clients.filter((c) => matchesSearch(search, c.localName));
   }, [data?.clients, search]);
 
   const handleSelect = (client: Client) => {

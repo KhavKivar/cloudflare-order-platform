@@ -45,6 +45,7 @@ import type { Client } from "@/features/client/api/client.schema";
 import { deleteClient } from "@/features/client/api/delete-client";
 import { getClients } from "@/features/client/api/get-clients";
 import { useOfflineStatus } from "@/hooks/use-offline";
+import { matchesSearch } from "@/utils/search";
 import {
   updateClient,
   UpdateClientDtoSchema,
@@ -59,8 +60,6 @@ export default function ClientsAllPage() {
   const [isEditOpen, setEditOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  const normalizeText = (str: string) =>
-    str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
   const { data, isPending, error } = useQuery({
     queryKey: ["clients", "all"],
@@ -150,14 +149,7 @@ export default function ClientsAllPage() {
   const clients = useMemo(() => data?.clients ?? [], [data]);
 
   const filteredClients = useMemo(() => {
-    if (!search.trim()) return clients;
-    const q = normalizeText(search);
-    return clients.filter(
-      (c) =>
-        normalizeText(c.localName ?? "").includes(q) ||
-        normalizeText(c.phone ?? "").includes(q) ||
-        normalizeText(c.address ?? "").includes(q),
-    );
+    return clients.filter((c) => matchesSearch(search, c.localName, c.phone, c.address));
   }, [clients, search]);
 
   const [visibleCount, setVisibleCount] = useState(20);
