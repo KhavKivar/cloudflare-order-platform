@@ -1,24 +1,21 @@
-import { Undo2, Users } from "lucide-react";
+import { Plus, Undo2 } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { QuantityStepper } from "@/components/quantity-stepper";
-import { formatQuantityFor200ml, is200mlProduct } from "@/features/purchase-orders/lib/quantity-format";
+import { Button } from "@/components/ui/button";
+import { SURPLUS_CLIENT_NAME } from "@/features/purchase-orders/lib/order-changes";
+import {
+  isRowChanged,
+  orderedQuantity,
+  quantityStep,
+  withClientQuantity,
+  withSurplusQuantity,
+  type ProductRow,
+} from "@/features/purchase-orders/lib/product-rows";
+import { formatQuantityFor200ml } from "@/features/purchase-orders/lib/quantity-format";
 import type { ProductDraft } from "@/features/purchase-orders/state/use-product-drafts";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-
-export type ProductRow = {
-  productId: number;
-  productName: string;
-  originalQuantity: number;
-  quantity: number;
-  buyPriceSupplier: number;
-  buyPrices: number[];
-  sizeMl?: number | null;
-  batchSize?: number | null;
-  clients: { lineId: number; name: string; originalQuantity: number; quantity: number }[];
-};
 
 type Props = {
   row: ProductRow;
@@ -28,35 +25,20 @@ type Props = {
   onPriceChange: (price: number) => void;
 };
 
-export const isRowChanged = (row: ProductRow) =>
-  row.quantity !== row.originalQuantity ||
-  row.clients.some((client) => client.quantity !== client.originalQuantity);
-
 export function ProductQuantityRow({ row, disabled, onChange, onReset, onPriceChange }: Props) {
-  const [isSplitting, setIsSplitting] = useState(false);
-  const { quantity, originalQuantity, productName } = row;
-  const boxes = formatQuantityFor200ml(quantity, row.batchSize, row.sizeMl, productName);
-  // Solo los de 200 ml se piden por caja; el resto se pide por unidad.
-  const step = is200mlProduct(row.sizeMl, productName) ? row.batchSize || 48 : 1;
+  const [isAddingExtra, setIsAddingExtra] = useState(false);
+  const { productName, quantity } = row;
+  const step = quantityStep({ name: productName, sizeMl: row.sizeMl, batchSize: row.batchSize });
+  const ordered = orderedQuantity(row);
+  const isNew = row.clients.length === 0;
   const changed = isRowChanged(row);
-  const assigned = row.clients.reduce((sum, client) => sum + client.quantity, 0);
-  const lines = row.clients.map(({ lineId, quantity }) => ({ lineId, quantity }));
+  const hasSurplusClient = row.clients.some((client) => client.isSurplus);
+  const showsExtra = isNew || row.extra > 0 || isAddingExtra;
 
-  // Al pasar por 0 (también al borrar el número para escribir otro) se vuelve a
-  // partir de lo que pidió cada cliente; si no, todo iría a la distribuidora.
-  const handleTotalChange = (next: number) =>
-    onChange({ quantity: next, lines: next === 0 || quantity === 0 ? undefined : lines });
-
-  const handleClientChange = (lineId: number, next: number) => {
-    const nextLines = lines.map((line) => (line.lineId === lineId ? { lineId, quantity: next } : line));
-    const nextAssigned = nextLines.reduce((sum, line) => sum + line.quantity, 0);
-    // Si ya se bajó el total, se reparte hasta llegar a él; si no, el total sigue
-    // a los clientes y se mantiene lo que iba de más a la distribuidora.
-    const total =
-      assigned > quantity
-        ? Math.min(quantity, nextAssigned)
-        : quantity - assigned + nextAssigned;
-    onChange({ quantity: total, lines: nextLines });
+  const changeExtra = (extra: number) => {
+    // Sigue a la vista aunque pase por 0 al escribir otro número.
+    setIsAddingExtra(true);
+    onChange(withSurplusQuantity(row, extra));
   };
 
   return (
@@ -65,18 +47,19 @@ export function ProductQuantityRow({ row, disabled, onChange, onReset, onPriceCh
         <div className="min-w-0 flex-1">
           <p
             className={cn(
-              "text-base font-bold leading-snug text-foreground break-words",
+              "text-base font-black leading-snug text-foreground break-words",
               quantity === 0 && "text-muted-foreground line-through",
             )}
           >
             {productName}
           </p>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {boxes ?? `${quantity} un`} × {formatChileanPeso(row.buyPriceSupplier)}
+            {formatQuantityFor200ml(quantity, row.batchSize, row.sizeMl, productName) ?? `${quantity} un`} ×{" "}
+            {formatChileanPeso(row.buyPriceSupplier)}
           </p>
-          {row.clients.length > 0 && (
-            <p className="mt-1 text-sm leading-snug text-muted-foreground break-words">
-              {row.clients.map((client) => `${client.name} (${client.quantity})`).join(" · ")}
+          {!isNew && quantity !== ordered && (
+            <p className="mt-0.5 text-sm font-bold text-primary">
+              Antes {ordered}, ahora {quantity}
             </p>
           )}
         </div>
@@ -100,86 +83,103 @@ export function ProductQuantityRow({ row, disabled, onChange, onReset, onPriceCh
         </label>
       )}
 
-      <div className="flex items-center justify-between gap-2">
-        {changed ? (
+      <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3">
+        {row.clients.map((client) => (
+          <ClientQuantity
+            key={client.lineId}
+            name={client.name}
+            detail={
+              client.quantity === client.originalQuantity
+                ? `Pedido #${client.orderId}`
+                : `Pedido #${client.orderId} · tenía ${client.originalQuantity}`
+            }
+            label={`${productName} para ${client.name}`}
+            quantity={client.quantity}
+            step={step}
+            disabled={disabled}
+            onChange={(next) => onChange(withClientQuantity(row, client.lineId, next))}
+          />
+        ))}
+        {!hasSurplusClient && showsExtra && (
+          <ClientQuantity
+            name={SURPLUS_CLIENT_NAME}
+            detail="Se agrega a su pedido"
+            label={`${productName} para ${SURPLUS_CLIENT_NAME}`}
+            quantity={row.extra}
+            step={step}
+            disabled={disabled}
+            onChange={changeExtra}
+          />
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        {changed || isNew ? (
           <Button
             variant="ghost"
             disabled={disabled}
-            onClick={() => onReset()}
+            onClick={() => {
+              setIsAddingExtra(false);
+              onReset();
+            }}
             className="h-11 gap-1.5 rounded-xl px-3 text-sm font-bold text-primary touch-manipulation"
           >
             <Undo2 className="size-4" />
-            {originalQuantity === 0 ? "Quitar" : `Volver a ${originalQuantity}`}
+            {isNew ? "Quitar" : "Deshacer"}
           </Button>
         ) : (
           <Button
             variant="ghost"
             disabled={disabled}
-            onClick={() => handleTotalChange(0)}
+            onClick={() =>
+              onChange({ lines: row.clients.map(({ lineId }) => ({ lineId, quantity: 0 })), extra: 0 })
+            }
             className="h-11 rounded-xl px-3 text-sm font-bold text-destructive touch-manipulation"
           >
-            No llegó
+            No llegó nada
           </Button>
         )}
-        <QuantityStepper
-          label={productName}
-          quantity={quantity}
-          step={step}
-          disabled={disabled}
-          onChange={handleTotalChange}
-        />
+        {!hasSurplusClient && !showsExtra && (
+          <Button
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => changeExtra(step)}
+            className="h-11 gap-1.5 rounded-xl px-3 text-sm font-bold text-primary touch-manipulation"
+          >
+            <Plus className="size-4" />
+            Para Viviana
+          </Button>
+        )}
       </div>
+    </div>
+  );
+}
 
-      {row.clients.length > 1 && (
-        <Button
-          variant="outline"
-          aria-expanded={isSplitting}
-          onClick={() => setIsSplitting(!isSplitting)}
-          className="h-11 w-full gap-2 rounded-xl text-sm font-bold touch-manipulation"
+type ClientQuantityProps = {
+  name: string;
+  detail: string;
+  label: string;
+  quantity: number;
+  step: number;
+  disabled: boolean;
+  onChange: (quantity: number) => void;
+};
+
+function ClientQuantity({ name, detail, ...stepper }: ClientQuantityProps) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p
+          className={cn(
+            "text-sm font-bold leading-snug break-words",
+            stepper.quantity === 0 && "text-muted-foreground line-through",
+          )}
         >
-          <Users className="size-4" />
-          {isSplitting ? "Ocultar clientes" : "Elegir a qué cliente se le quita"}
-        </Button>
-      )}
-      {isSplitting && (
-        <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3">
-          {row.clients.map((client) => (
-            <div key={client.lineId} className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p
-                  className={cn(
-                    "text-sm font-bold leading-snug break-words",
-                    client.quantity === 0 && "text-muted-foreground line-through",
-                  )}
-                >
-                  {client.name}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Tenía {client.originalQuantity}
-                </p>
-              </div>
-              <QuantityStepper
-                label={`${productName} para ${client.name}`}
-                quantity={client.quantity}
-                step={step}
-                disabled={disabled}
-                onChange={(next) => handleClientChange(client.lineId, next)}
-              />
-            </div>
-          ))}
-          {assigned > quantity && (
-            <p className="text-sm font-bold text-amber-700 dark:text-amber-400">
-              Falta quitar {assigned - quantity}. Si no eliges a quién, se descuenta primero de
-              Distribuidora Viviana y después del pedido más nuevo.
-            </p>
-          )}
-          {assigned < quantity && (
-            <p className="text-sm text-muted-foreground">
-              {quantity - assigned} van a Distribuidora Viviana.
-            </p>
-          )}
-        </div>
-      )}
+          {name}
+        </p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
+      </div>
+      <QuantityStepper {...stepper} />
     </div>
   );
 }

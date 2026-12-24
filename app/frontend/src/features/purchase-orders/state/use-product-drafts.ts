@@ -2,15 +2,19 @@ import { create } from "zustand";
 
 import type { LineQuantity } from "@/features/purchase-orders/api/update-purchase-order-products";
 
-export type ProductDraft = { quantity: number; lines?: LineQuantity[] };
+// `lines`: cuánto queda para cada cliente. `extra`: lo que se pide además para la distribuidora.
+export type ProductDraft = { lines: LineQuantity[]; extra: number };
 
 // Map y no objeto: conserva el orden en que se agregaron los productos.
-type Draft = ReadonlyMap<number, ProductDraft>;
+export type ProductDrafts = ReadonlyMap<number, ProductDraft>;
+
+export const NO_DRAFTS: ProductDrafts = new Map();
 
 type ProductDraftsStore = {
-  drafts: Record<number, Draft>;
+  drafts: Record<number, ProductDrafts>;
   setProduct: (purchaseOrderId: number, productId: number, product: ProductDraft) => void;
   resetProduct: (purchaseOrderId: number, productId: number) => void;
+  dropEmptyProducts: (purchaseOrderId: number) => void;
   clearDraft: (purchaseOrderId: number) => void;
 };
 
@@ -31,6 +35,18 @@ export const useProductDraftsStore = create<ProductDraftsStore>((set) => ({
       draft.delete(productId);
       return { drafts: { ...drafts, [purchaseOrderId]: draft } };
     }),
+  // Productos nuevos que se agregaron y se dejaron en 0.
+  dropEmptyProducts: (purchaseOrderId) =>
+    set(({ drafts }) => ({
+      drafts: {
+        ...drafts,
+        [purchaseOrderId]: new Map(
+          [...(drafts[purchaseOrderId] ?? NO_DRAFTS)].filter(
+            ([, { lines, extra }]) => lines.length > 0 || extra > 0,
+          ),
+        ),
+      },
+    })),
   clearDraft: (purchaseOrderId) =>
     set(({ drafts }) => ({ drafts: { ...drafts, [purchaseOrderId]: new Map() } })),
 }));

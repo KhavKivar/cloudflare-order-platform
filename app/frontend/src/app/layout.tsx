@@ -83,7 +83,7 @@ export default function Layout() {
       location.pathname.endsWith("/select-product")
     ) {
       return {
-        title: "Catálogo de Productos",
+        title: "Agregar productos",
         showBack: true,
       };
     }

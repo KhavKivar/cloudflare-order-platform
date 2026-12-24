@@ -1,53 +1,10 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { QuantityStepper } from "@/components/quantity-stepper";
 import type { OrderFormItem } from "@/features/orders/state/use-order-form";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-
-type CatalogProps = {
-  name: string;
-  listPrice: number;
-  item: OrderFormItem | undefined;
-  onChange: (item: OrderFormItem) => void;
-};
-
-export function CatalogRow({ name, listPrice, item, onChange }: CatalogProps) {
-  return (
-    <div
-      className={cn(
-        "flex min-h-18 items-center gap-3 px-4 py-2.5",
-        item && item.quantity > 0 && "bg-primary/10",
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <p className="text-base font-bold leading-snug break-words">{name}</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {formatChileanPeso(item?.pricePerUnit ?? listPrice)}
-        </p>
-      </div>
-      {item ? (
-        <QuantityStepper
-          label={name}
-          quantity={item.quantity}
-          step={1}
-          disabled={false}
-          onChange={(quantity) => onChange({ ...item, quantity })}
-        />
-      ) : (
-        <button
-          type="button"
-          aria-label={`Agregar ${name}`}
-          onClick={() => onChange({ quantity: 1, pricePerUnit: listPrice })}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground touch-manipulation active:opacity-80"
-        >
-          <Plus className="size-5" />
-        </button>
-      )}
-    </div>
-  );
-}
 
 type ReviewProps = {
   name: string;

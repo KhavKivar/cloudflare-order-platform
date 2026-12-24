@@ -16,11 +16,14 @@ import { queryKeys } from "@/features/orders/config/constants";
 import type { PurchaseOrderDetailOrder } from "@/features/purchase-orders/api/get-purchase-order";
 import { updatePurchaseOrder } from "@/features/purchase-orders/api/update-purchase-order";
 import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
+import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 
 type Props = {
   purchaseOrderId: number;
   orders: PurchaseOrderDetailOrder[];
+  // Cantidad por línea con los cambios sin guardar.
+  quantities: ReadonlyMap<number, number>;
   disabled: boolean;
 };
 
@@ -31,10 +34,18 @@ type OrderSummary = Pick<PurchaseOrderDetailOrder, "orderId" | "localName"> & {
 const orderTotal = (order: OrderSummary) =>
   order.lines.reduce((sum, line) => sum + line.pricePerUnit * line.quantity, 0);
 
-export function IncludedOrders({ purchaseOrderId, orders, disabled }: Props) {
+export function IncludedOrders({ purchaseOrderId, orders: savedOrders, quantities, disabled }: Props) {
   const queryClient = useQueryClient();
   const [isAdding, setIsAdding] = useState(false);
   const [removing, setRemoving] = useState<PurchaseOrderDetailOrder | null>(null);
+  const orders = savedOrders.map((order) => ({
+    ...order,
+    lines: order.lines.map((line) => ({
+      ...line,
+      savedQuantity: line.quantity,
+      quantity: quantities.get(line.lineId) ?? line.quantity,
+    })),
+  }));
   const includedIds = orders.map((order) => order.orderId);
 
   const { data, isPending, error } = useQuery({
@@ -78,7 +89,13 @@ export function IncludedOrders({ purchaseOrderId, orders, disabled }: Props) {
             {order.lines.map((line) => (
               <li key={line.lineId} className="flex justify-between gap-3 text-sm">
                 <span className="min-w-0 break-words">
-                  <b>{line.quantity}×</b> {line.productName}
+                  {line.quantity !== line.savedQuantity && (
+                    <s className="mr-1 text-muted-foreground">{line.savedQuantity}</s>
+                  )}
+                  <b className={cn(line.quantity !== line.savedQuantity && "text-primary")}>
+                    {line.quantity}×
+                  </b>{" "}
+                  {line.productName}
                 </span>
                 <span className="shrink-0 text-right text-muted-foreground">
                   <span className="block">Compra {formatChileanPeso(line.buyPriceSupplier)}</span>

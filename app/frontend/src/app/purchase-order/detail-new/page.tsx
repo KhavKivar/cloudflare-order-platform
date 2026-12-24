@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/features/orders/config/constants";
 import { getProducts } from "@/features/products/api/get-products";
 import { deletePurchaseOrder } from "@/features/purchase-orders/api/delete-purchase-order";
-import type { PurchaseOrderDetail } from "@/features/purchase-orders/api/get-purchase-order";
 import {
   previewPurchaseOrderProducts,
   updatePurchaseOrderProducts,
@@ -20,66 +19,26 @@ import {
 } from "@/features/purchase-orders/api/update-purchase-order-status";
 import { ChangesHistory } from "@/features/purchase-orders/components/changes-history";
 import { IncludedOrders } from "@/features/purchase-orders/components/included-orders";
-import {
-  isRowChanged,
-  ProductQuantityRow,
-  type ProductRow,
-} from "@/features/purchase-orders/components/product-quantity-row";
+import { ProductQuantityRow } from "@/features/purchase-orders/components/product-quantity-row";
 import { ReviewChangesDialog } from "@/features/purchase-orders/components/review-changes-dialog";
 import { purchaseOrderFns, purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { PURCHASE_ORDER_STATUS } from "@/features/purchase-orders/config/status";
 import { buildOrderChanges, type OrderChange } from "@/features/purchase-orders/lib/order-changes";
+import { buildProductRows, isRowChanged, rowDraft } from "@/features/purchase-orders/lib/product-rows";
 import { copySupplierList, supplierTotal } from "@/features/purchase-orders/lib/supplier-list";
-import {
-  useProductDraftsStore,
-  type ProductDraft,
-} from "@/features/purchase-orders/state/use-product-drafts";
+import { NO_DRAFTS, useProductDraftsStore } from "@/features/purchase-orders/state/use-product-drafts";
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 
 const STATUSES: PurchaseOrderStatus[] = ["pending", "received", "paid"];
 
-const NO_DRAFT: ReadonlyMap<number, ProductDraft> = new Map();
-
-const buildRows = (orders: PurchaseOrderDetail["orders"]): ProductRow[] => {
-  const rows = new Map<number, ProductRow>();
-  // Las líneas agregadas después tienen id mayor: así quedan siempre al final.
-  const lines = orders
-    .flatMap((order) => order.lines.map((line) => ({ order, line })))
-    .sort((a, b) => a.line.lineId - b.line.lineId);
-  for (const { order, line } of lines) {
-    const row = rows.get(line.productId) ?? {
-      productId: line.productId,
-      productName: line.productName ?? "Producto",
-      originalQuantity: 0,
-      quantity: 0,
-      buyPriceSupplier: line.buyPriceSupplier,
-      buyPrices: [],
-      sizeMl: line.sizeMl,
-      batchSize: line.batchSize,
-      clients: [],
-    };
-    row.originalQuantity += line.quantity;
-    row.quantity += line.quantity;
-    if (!row.buyPrices.includes(line.buyPriceSupplier)) row.buyPrices.push(line.buyPriceSupplier);
-    row.clients.push({
-      lineId: line.lineId,
-      name: order.localName ?? "Cliente",
-      originalQuantity: line.quantity,
-      quantity: line.quantity,
-    });
-    rows.set(line.productId, row);
-  }
-  return [...rows.values()];
-};
-
 export default function PurchaseOrderDetailNewPage() {
   const navigate = useNavigate();
   const purchaseOrderId = Number(useParams().id);
   const queryClient = useQueryClient();
   const { isOffline } = useOfflineStatus();
-  const draft = useProductDraftsStore((state) => state.drafts[purchaseOrderId]) ?? NO_DRAFT;
+  const drafts = useProductDraftsStore((state) => state.drafts[purchaseOrderId]) ?? NO_DRAFTS;
   const { setProduct, resetProduct, clearDraft } = useProductDraftsStore.getState();
   const [prices, setPrices] = useState<Record<number, number>>({});
   const [review, setReview] = useState<OrderChange[] | null>(null);
@@ -91,45 +50,16 @@ export default function PurchaseOrderDetailNewPage() {
   const { data: productsData } = useQuery({ queryKey: queryKeys.products, queryFn: getProducts });
   const products = productsData?.products ?? [];
 
-  const savedRows = buildRows(purchaseOrder?.orders ?? []);
-  const savedIds = new Set(savedRows.map((row) => row.productId));
-  const addedRows = [...draft.keys()]
-    .filter((productId) => !savedIds.has(productId))
-    .flatMap((productId) => products.find((product) => product.id === productId) ?? [])
-    .map((product): ProductRow => ({
-      productId: product.id,
-      productName: product.name,
-      originalQuantity: 0,
-      quantity: 0,
-      buyPriceSupplier: product.buyPriceSupplier,
-      buyPrices: [],
-      sizeMl: product.sizeMl,
-      batchSize: product.batchSize,
-      clients: [],
-    }));
-  const rows = [...savedRows, ...addedRows].map((row): ProductRow => {
-    const edited = draft.get(row.productId);
-    return {
-      ...row,
-      quantity: edited?.quantity ?? row.quantity,
-      buyPriceSupplier: prices[row.productId] || row.buyPriceSupplier,
-      clients: row.clients.map((client) => ({
-        ...client,
-        quantity:
-          edited?.quantity === 0
-            ? 0
-            : (edited?.lines?.find((line) => line.lineId === client.lineId)?.quantity ??
-              client.quantity),
-      })),
-    };
-  });
+  const rows = buildProductRows(purchaseOrder?.orders ?? [], drafts, products).map((row) => ({
+    ...row,
+    buyPriceSupplier: prices[row.productId] || row.buyPriceSupplier,
+  }));
   const items = rows
     .filter(isRowChanged)
-    .map((row) => ({
-      productId: row.productId,
-      quantity: row.quantity,
-      lines: row.clients.map(({ lineId, quantity }) => ({ lineId, quantity })),
-    }));
+    .map((row) => ({ productId: row.productId, quantity: row.quantity, lines: rowDraft(row).lines }));
+  const quantities = new Map(
+    rows.flatMap((row) => row.clients.map(({ lineId, quantity }) => [lineId, quantity] as const)),
+  );
   const total = supplierTotal(rows);
 
   const statusMutation = useMutation({
@@ -238,9 +168,12 @@ export default function PurchaseOrderDetailNewPage() {
       </header>
 
       <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
-        <h2 className="border-b border-border/40 px-4 py-3 text-lg font-black">
-          Productos ({rows.length})
-        </h2>
+        <div className="border-b border-border/40 px-4 py-3">
+          <h2 className="text-lg font-black">Productos ({rows.length})</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            ¿Llegó menos? Baja la cantidad del cliente que se queda sin el producto.
+          </p>
+        </div>
         <div className="divide-y divide-border/40">
           {rows.length === 0 && (
             <p className="py-10 text-center text-sm text-muted-foreground">Sin productos</p>
@@ -264,17 +197,15 @@ export default function PurchaseOrderDetailNewPage() {
             className="h-12 w-full gap-2 rounded-xl border-dashed text-base font-bold"
           >
             <Plus className="size-5" />
-            Agregar producto
+            Agregar productos
           </Button>
-          <p className="mt-2 text-center text-sm text-muted-foreground">
-            Lo que agregues va al pedido de Distribuidora Viviana.
-          </p>
         </div>
       </section>
 
       <IncludedOrders
         purchaseOrderId={purchaseOrderId}
         orders={purchaseOrder.orders}
+        quantities={quantities}
         disabled={isOffline || items.length > 0}
       />
       {items.length > 0 && (

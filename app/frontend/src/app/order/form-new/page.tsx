@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
+import { BottomBar } from "@/components/bottom-bar";
+import { CatalogRow } from "@/components/catalog-row";
 import { PageStatus } from "@/components/page-status";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
@@ -12,7 +14,7 @@ import type { OrderDetail } from "@/features/orders/api/get-order";
 import type { OrderCreateDto } from "@/features/orders/api/order.schema";
 import { updateOrder } from "@/features/orders/api/update-order";
 import { ClientStep } from "@/features/orders/components/client-step";
-import { CatalogRow, ReviewRow } from "@/features/orders/components/order-product-row";
+import { ReviewRow } from "@/features/orders/components/order-product-row";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
 import { formStep, STEP_PARAM, type FormStep } from "@/features/orders/lib/form-steps";
 import { productCount } from "@/features/orders/lib/order-status";
@@ -180,15 +182,20 @@ export default function OrderFormNewPage() {
             {products.length === 0 && (
               <p className="px-4 py-16 text-center text-muted-foreground">Nada coincide con "{search}"</p>
             )}
-            {products.map((product) => (
-              <CatalogRow
-                key={product.id}
-                name={product.name}
-                listPrice={product.sellPriceClient}
-                item={draft.items.get(product.id)}
-                onChange={(item) => setItem(product.id, item)}
-              />
-            ))}
+            {products.map((product) => {
+              const item = draft.items.get(product.id);
+              const pricePerUnit = item?.pricePerUnit ?? product.sellPriceClient;
+              return (
+                <CatalogRow
+                  key={product.id}
+                  name={product.name}
+                  detail={formatChileanPeso(pricePerUnit)}
+                  quantity={item?.quantity}
+                  step={1}
+                  onChange={(quantity) => setItem(product.id, { quantity, pricePerUnit })}
+                />
+              );
+            })}
           </div>
           <BottomBar label={itemCount} total={total}>
             <Button
@@ -256,18 +263,6 @@ export default function OrderFormNewPage() {
           </BottomBar>
         </>
       )}
-    </div>
-  );
-}
-
-function BottomBar({ label, total, children }: { label: string; total: number; children: ReactNode }) {
-  return (
-    <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-xl font-black leading-tight">{formatChileanPeso(total)}</p>
-      </div>
-      {children}
     </div>
   );
 }
