@@ -1,21 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Copy, Pencil } from "lucide-react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { PageStatus } from "@/components/page-status";
+import { StatusStrip, StatusToggle } from "@/components/status-picker";
 import { Button } from "@/components/ui/button";
 import { deleteOrder } from "@/features/orders/api/delete-order";
-import { updateOrderStatus, type OrderStatus } from "@/features/orders/api/update-order-status";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
 import { copyOrder } from "@/features/orders/lib/copy-order";
-import { ORDER_STATUS, orderProfit, orderTotal } from "@/features/orders/lib/order-status";
+import { ORDER_STATUS, ORDER_STATUSES, orderProfit, orderTotal } from "@/features/orders/lib/order-status";
+import { useOrderStatus } from "@/features/orders/state/use-order-status";
 import { useOfflineStatus } from "@/hooks/use-offline";
-import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-
-const STATUSES: OrderStatus[] = ["pending", "delivered", "delivered_paid", "paid", "cancelled"];
 
 export default function OrderDetailNewPage() {
   const navigate = useNavigate();
@@ -24,11 +23,8 @@ export default function OrderDetailNewPage() {
   const { isOffline } = useOfflineStatus();
   const { data, error, refetch } = useQuery({ queryKey: queryKeys.orders, queryFn: queryFns.orders });
 
-  const statusMutation = useMutation({
-    mutationFn: (status: OrderStatus) => updateOrderStatus(orderId, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.orders }),
-    onError: () => toast.error("No se pudo cambiar el estado"),
-  });
+  const [isPicking, setIsPicking] = useState(false);
+  const statusMutation = useOrderStatus(orderId);
   const deleteMutation = useMutation({
     mutationFn: () => deleteOrder(orderId),
     onSuccess: () => {
@@ -47,14 +43,33 @@ export default function OrderDetailNewPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-4">
-      <header className="px-1">
-        <h1 className="text-2xl font-black leading-tight tracking-tight break-words">
-          {order.localName ?? "Cliente"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pedido #{order.orderId} ·{" "}
-          {new Date(order.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "long" })}
-        </p>
+      <header className="flex flex-col gap-3 px-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-black leading-tight tracking-tight break-words">
+              {order.localName ?? "Cliente"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pedido #{order.orderId} ·{" "}
+              {new Date(order.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "long" })}
+            </p>
+          </div>
+          <StatusToggle
+            status={ORDER_STATUS[order.status]}
+            isOpen={isPicking}
+            isUpdating={statusMutation.isPending}
+            onToggle={() => setIsPicking(!isPicking)}
+          />
+        </div>
+        {isPicking && (
+          <StatusStrip
+            statuses={ORDER_STATUSES}
+            config={ORDER_STATUS}
+            current={order.status}
+            disabled={isOffline || statusMutation.isPending}
+            onSelect={(status) => statusMutation.mutate(status, { onSuccess: () => setIsPicking(false) })}
+          />
+        )}
       </header>
 
       <section className="rounded-2xl border border-border/60 bg-card shadow-sm">
@@ -93,29 +108,6 @@ export default function OrderDetailNewPage() {
           Editar
         </Button>
       </div>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="px-1 text-lg font-black">Estado</h2>
-        <div className="grid grid-cols-2 gap-2">
-          {STATUSES.map((status) => (
-            <button
-              key={status}
-              type="button"
-              aria-pressed={order.status === status}
-              disabled={isOffline || statusMutation.isPending || order.status === status}
-              onClick={() => statusMutation.mutate(status)}
-              className={cn(
-                "h-12 rounded-xl border text-sm font-bold touch-manipulation",
-                order.status === status
-                  ? cn("border-transparent", ORDER_STATUS[status].className)
-                  : "border-border bg-card text-muted-foreground disabled:opacity-50",
-              )}
-            >
-              {ORDER_STATUS[status].label}
-            </button>
-          ))}
-        </div>
-      </section>
 
       {order.purchaseOrderId ? (
         <Button

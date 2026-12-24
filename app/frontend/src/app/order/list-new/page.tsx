@@ -1,17 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, Copy, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
-import { CardActions } from "@/components/card-actions";
 import { FloatingAction } from "@/components/floating-action";
 import { PageStatus } from "@/components/page-status";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import type { OrderListItem } from "@/features/orders/api/get-orders";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
-import { OrderSummaryCard } from "@/features/orders/components/order-summary-card";
-import { copyOrder } from "@/features/orders/lib/copy-order";
+import { OrderListCard } from "@/features/orders/components/order-list-card";
 import { isAwaitingPurchase } from "@/features/orders/lib/order-status";
 import { cn } from "@/lib/utils";
 import { matchesSearch } from "@/utils/search";
@@ -93,20 +90,7 @@ export default function OrderListNewPage() {
             {orders.length} {orders.length === 1 ? "pedido" : "pedidos"}
           </p>
           {orders.slice(0, limit).map((order) => (
-            <OrderSummaryCard
-              key={order.orderId}
-              order={order}
-              onClick={() => navigate(`/order/${order.orderId}`)}
-              actions={
-                <CardActions
-                  actions={[
-                    { label: "Copiar", icon: Copy, onClick: () => copyOrder(order) },
-                    { label: "Editar", icon: Pencil, onClick: () => navigate(`/order/${order.orderId}/edit`) },
-                    { label: "Estado", icon: CircleCheck, onClick: () => navigate(`/order/${order.orderId}`) },
-                  ]}
-                />
-              }
-            />
+            <OrderListCard key={order.orderId} order={order} />
           ))}
         </>
       )}

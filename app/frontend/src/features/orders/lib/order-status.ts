@@ -13,6 +13,14 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; className: strin
   cancelled: { label: "Cancelado", className: "bg-destructive/10 text-destructive" },
 };
 
+export const ORDER_STATUSES: OrderStatus[] = [
+  "pending",
+  "delivered",
+  "delivered_paid",
+  "paid",
+  "cancelled",
+];
+
 export const isAwaitingPurchase = (order: OrderListItem) =>
   order.purchaseOrderId === null && order.status !== "cancelled" && order.status !== "paid";
 

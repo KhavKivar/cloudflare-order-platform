@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
+import { StatusToggle } from "@/components/status-picker";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/features/orders/config/constants";
 import { getProducts } from "@/features/products/api/get-products";
@@ -13,13 +14,10 @@ import {
   previewPurchaseOrderProducts,
   updatePurchaseOrderProducts,
 } from "@/features/purchase-orders/api/update-purchase-order-products";
-import {
-  updatePurchaseOrderStatus,
-  type PurchaseOrderStatus,
-} from "@/features/purchase-orders/api/update-purchase-order-status";
 import { ChangesHistory } from "@/features/purchase-orders/components/changes-history";
 import { IncludedOrders } from "@/features/purchase-orders/components/included-orders";
 import { ProductQuantityRow } from "@/features/purchase-orders/components/product-quantity-row";
+import { PurchaseOrderStatusStrip } from "@/features/purchase-orders/components/purchase-order-status-strip";
 import { ReviewChangesDialog } from "@/features/purchase-orders/components/review-changes-dialog";
 import { purchaseOrderFns, purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { PURCHASE_ORDER_STATUS } from "@/features/purchase-orders/config/status";
@@ -27,11 +25,9 @@ import { buildOrderChanges, type OrderChange } from "@/features/purchase-orders/
 import { buildProductRows, isRowChanged, rowDraft } from "@/features/purchase-orders/lib/product-rows";
 import { copySupplierList, supplierTotal } from "@/features/purchase-orders/lib/supplier-list";
 import { NO_DRAFTS, useProductDraftsStore } from "@/features/purchase-orders/state/use-product-drafts";
+import { usePurchaseOrderStatus } from "@/features/purchase-orders/state/use-purchase-order-status";
 import { useOfflineStatus } from "@/hooks/use-offline";
-import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-
-const STATUSES: PurchaseOrderStatus[] = ["pending", "received", "paid"];
 
 export default function PurchaseOrderDetailNewPage() {
   const navigate = useNavigate();
@@ -41,6 +37,7 @@ export default function PurchaseOrderDetailNewPage() {
   const drafts = useProductDraftsStore((state) => state.drafts[purchaseOrderId]) ?? NO_DRAFTS;
   const { setProduct, resetProduct, clearDraft } = useProductDraftsStore.getState();
   const [prices, setPrices] = useState<Record<number, number>>({});
+  const [isPicking, setIsPicking] = useState(false);
   const [review, setReview] = useState<OrderChange[] | null>(null);
 
   const { data: purchaseOrder, error, refetch } = useQuery({
@@ -62,15 +59,7 @@ export default function PurchaseOrderDetailNewPage() {
   );
   const total = supplierTotal(rows);
 
-  const statusMutation = useMutation({
-    mutationFn: (status: PurchaseOrderStatus) => updatePurchaseOrderStatus(purchaseOrderId, status),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders });
-      return queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(purchaseOrderId) });
-    },
-    onError: () => toast.error("No se pudo actualizar el estado"),
-  });
+  const statusMutation = usePurchaseOrderStatus(purchaseOrderId);
 
   const deleteMutation = useMutation({
     mutationFn: () => deletePurchaseOrder(purchaseOrderId),
@@ -134,37 +123,32 @@ export default function PurchaseOrderDetailNewPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-4 pb-40">
-      <header className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3 px-1">
-          <h1 className="text-2xl font-black tracking-tight">Orden #{purchaseOrderId}</h1>
-          <span className="shrink-0 text-sm text-muted-foreground">
-            {new Date(purchaseOrder.createdAt).toLocaleDateString("es-CL", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </span>
+      <header className="flex flex-col gap-3 px-1">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-black tracking-tight">Orden #{purchaseOrderId}</h1>
+            <p className="text-sm text-muted-foreground">
+              {new Date(purchaseOrder.createdAt).toLocaleDateString("es-CL", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </p>
+          </div>
+          <StatusToggle
+            status={PURCHASE_ORDER_STATUS[purchaseOrder.status]}
+            isOpen={isPicking}
+            isUpdating={statusMutation.isPending}
+            onToggle={() => setIsPicking(!isPicking)}
+          />
         </div>
-        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border/60 bg-card p-1">
-          {STATUSES.map((status) => (
-            <button
-              key={status}
-              type="button"
-              aria-pressed={purchaseOrder.status === status}
-              disabled={isOffline || statusMutation.isPending}
-              onClick={() => statusMutation.mutate(status)}
-              className={cn(
-                "h-11 rounded-xl text-sm font-bold text-muted-foreground touch-manipulation disabled:opacity-60",
-                purchaseOrder.status === status && PURCHASE_ORDER_STATUS[status].className,
-              )}
-            >
-              {PURCHASE_ORDER_STATUS[status].label}
-            </button>
-          ))}
-        </div>
-        <p className="px-1 text-sm text-muted-foreground">
-          Al marcar Recibido, los pedidos quedan Entregados; al marcar Pagado, Completados.
-        </p>
+        {isPicking && (
+          <PurchaseOrderStatusStrip
+            current={purchaseOrder.status}
+            isPending={statusMutation.isPending}
+            onSelect={(status) => statusMutation.mutate(status, { onSuccess: () => setIsPicking(false) })}
+          />
+        )}
       </header>
 
       <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">

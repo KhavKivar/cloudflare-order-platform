@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { StatusBadge } from "@/components/status-picker";
 import type { OrderListItem } from "@/features/orders/api/get-orders";
 import { ORDER_STATUS, orderProfit, orderTotal, shortDate } from "@/features/orders/lib/order-status";
 import { cn } from "@/lib/utils";
@@ -10,11 +11,13 @@ type Props = {
   onClick: () => void;
   leading?: ReactNode;
   pressed?: boolean;
+  // Sin esto se muestra solo la etiqueta del estado.
+  statusControl?: ReactNode;
+  statusStrip?: ReactNode;
   actions?: ReactNode;
 };
 
-export function OrderSummaryCard({ order, onClick, leading, pressed, actions }: Props) {
-  const status = ORDER_STATUS[order.status];
+export function OrderSummaryCard({ order, onClick, leading, pressed, statusControl, statusStrip, actions }: Props) {
   return (
     <article
       className={cn(
@@ -22,27 +25,27 @@ export function OrderSummaryCard({ order, onClick, leading, pressed, actions }: 
         pressed ? "border-primary" : "border-border/60",
       )}
     >
-      <button
-        type="button"
-        aria-pressed={pressed}
-        onClick={onClick}
-        className={cn("w-full p-4 text-left touch-manipulation active:bg-muted/60", pressed && "bg-primary/5")}
-      >
+      <div className={cn("relative p-4", pressed && "bg-primary/5")}>
         <span className="flex items-start gap-3">
           {leading}
           <span className="min-w-0 flex-1">
-            <span className="block text-lg font-black leading-snug break-words">
+            {/* Su área cubre toda la tarjeta, menos el control de estado. */}
+            <button
+              type="button"
+              aria-pressed={pressed}
+              onClick={onClick}
+              className="block w-full text-left text-lg font-black leading-snug break-words touch-manipulation after:absolute after:inset-0"
+            >
               {order.localName ?? "Cliente"}
-            </span>
+            </button>
             <span className="block text-sm text-muted-foreground">
               Pedido #{order.orderId} · {shortDate(order.createdAt)}
               {order.purchaseOrderId && ` · Orden #${order.purchaseOrderId}`}
             </span>
           </span>
-          <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-bold", status.className)}>
-            {status.label}
-          </span>
+          {statusControl ?? <StatusBadge {...ORDER_STATUS[order.status]} />}
         </span>
+        {statusStrip && <div className="relative mt-3">{statusStrip}</div>}
 
         <span className="mt-3 block divide-y divide-border/40 border-y border-border/40">
           {order.lines.map((line) => (
@@ -71,7 +74,7 @@ export function OrderSummaryCard({ order, onClick, leading, pressed, actions }: 
             <span className="block text-xl font-black leading-tight">{formatChileanPeso(orderTotal(order))}</span>
           </span>
         </span>
-      </button>
+      </div>
       {actions}
     </article>
   );
