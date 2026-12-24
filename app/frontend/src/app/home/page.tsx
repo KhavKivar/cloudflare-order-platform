@@ -12,7 +12,8 @@ import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { getRevenue } from "@/features/revenue/api/get-revenue";
+import { queryFns, queryKeys } from "@/features/orders/config/constants";
+import { dailyRevenueFromOrders } from "@/features/revenue/lib/daily-revenue";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 import { useQuery } from "@tanstack/react-query";
@@ -81,7 +82,8 @@ export default function Home() {
     }
   }, [location, navigate]);
 
-  const { data: revenueData } = useQuery({ queryKey: ["revenue"], queryFn: getRevenue });
+  const { data: ordersData } = useQuery({ queryKey: queryKeys.orders, queryFn: queryFns.orders });
+  const revenue = dailyRevenueFromOrders(ordersData?.orders ?? []);
 
   const now = new Date();
   const thisMonthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
@@ -94,14 +96,12 @@ export default function Home() {
   const lastMonthName = MONTH_NAMES[lastMonthDate.getMonth()];
 
   const thisMonthRevenue =
-    revenueData?.revenue
-      .filter((r) => r.day >= thisMonthStart)
-      .reduce((sum, r) => sum + r.revenue, 0) ?? 0;
+    revenue.filter((r) => r.day >= thisMonthStart).reduce((sum, r) => sum + r.revenue, 0);
 
   const lastMonthRevenue =
-    revenueData?.revenue
+    revenue
       .filter((r) => r.day >= lastMonthStart && r.day <= lastMonthEnd)
-      .reduce((sum, r) => sum + r.revenue, 0) ?? 0;
+      .reduce((sum, r) => sum + r.revenue, 0);
 
   return (
     <div className="min-h-screen bg-background selection:bg-primary/30">

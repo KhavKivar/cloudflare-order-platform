@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { getOrders } from "@/features/orders/api/get-orders";
-import { getRevenue } from "@/features/revenue/api/get-revenue";
 import type { Revenue } from "@/features/revenue/api/revenue-schema";
+import { dailyRevenueFromOrders } from "@/features/revenue/lib/daily-revenue";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 import { useQuery } from "@tanstack/react-query";
@@ -60,13 +60,12 @@ const normalizeRevenue = (entries: Revenue[]) => {
   entries.forEach((entry) => {
     const date = parseRevenueDate(entry.day);
     if (!date) return;
-    const key = date.toISOString().split("T")[0];
     const gain = entry.revenue || 0;
-    const existing = dailyMap.get(key);
+    const existing = dailyMap.get(entry.day);
     if (existing) {
       existing.gain += gain;
     } else {
-      dailyMap.set(key, { date, label: entry.day, gain });
+      dailyMap.set(entry.day, { date, label: entry.day, gain });
     }
   });
 
@@ -111,27 +110,27 @@ const normalizeRevenue = (entries: Revenue[]) => {
 export default function StatsPage() {
   const [dateFilter, setDateFilter] = useState<DateFilter>("this_month");
 
-  const { data, isPending, error } = useQuery({
-    queryKey: ["revenue"],
-    queryFn: getRevenue,
-  });
-
-  const { data: ordersData } = useQuery({
+  const { data: ordersData, isPending, error } = useQuery({
     queryKey: ["orders"],
     queryFn: () => getOrders(),
   });
+
+  const revenue = useMemo(
+    () => dailyRevenueFromOrders(ordersData?.orders ?? []),
+    [ordersData],
+  );
 
   const { start, end } = useMemo(() => getDateRange(dateFilter), [dateFilter]);
 
   // Monthly bars always show all months of the current year.
   const { monthlyGains } = useMemo(
-    () => normalizeRevenue(data?.revenue ?? []),
-    [data],
+    () => normalizeRevenue(revenue),
+    [revenue],
   );
 
   // Daily breakdown and product rankings use the filtered range.
   const { dailyGains } = useMemo(() => {
-    const entries = data?.revenue ?? [];
+    const entries = revenue;
     if (!start && !end) return normalizeRevenue(entries);
     const filtered = entries.filter((e) => {
       const d = parseRevenueDate(e.day);
@@ -141,13 +140,14 @@ export default function StatsPage() {
       return true;
     });
     return normalizeRevenue(filtered);
-  }, [data, start, end]);
+  }, [revenue, start, end]);
 
   const filteredOrders = useMemo(() => {
     const orders = ordersData?.orders ?? [];
     if (!start && !end) return orders;
     return orders.filter((o) => {
-      const d = new Date(o.createdAt);
+      const created = new Date(o.createdAt);
+      const d = new Date(created.getFullYear(), created.getMonth(), created.getDate());
       if (start && d < start) return false;
       if (end && d > end) return false;
       return true;
