@@ -5,6 +5,7 @@ import { BottomNav } from "@/components/navbar/bottom-nav";
 import Navbar from "@/components/navbar/navbar";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdatePrompt } from "@/components/update-prompt";
+import { formTitle } from "@/features/orders/lib/form-steps";
 import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 
 const TAB_PATHS = ["/", "/order", "/purchase-order", "/more"];
@@ -21,6 +22,8 @@ type NavbarConfig = {
 export default function Layout() {
   const location = useLocation();
   const isNew = useFlowVersionStore((state) => state.version) === "new";
+  const isEditingOrder = /^\/order\/\d+\/edit$/.test(location.pathname);
+  const isOrderForm = isNew && (location.pathname === "/order/new" || isEditingOrder);
   const isTab = isNew && TAB_PATHS.includes(location.pathname);
   const isUnderMore = isNew && MORE_PATHS.includes(location.pathname);
 
@@ -172,10 +175,10 @@ export default function Layout() {
       <Toaster position={isNew ? "top-center" : "bottom-center"} />
       <UpdatePrompt />
       <Navbar
-        title={navbarConfig.title}
+        title={isOrderForm ? formTitle(location.search, isEditingOrder) : navbarConfig.title}
         subtitle={navbarConfig.subtitle}
         showBack={navbarConfig.showBack && !isTab}
-        backTo={isUnderMore ? "/more" : navbarConfig.backTo}
+        backTo={isOrderForm ? undefined : isUnderMore ? "/more" : navbarConfig.backTo}
         action={navbarConfig.action}
       />
       <main>

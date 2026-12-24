@@ -1,26 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
+import { CircleCheck, Copy, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
+import { CardActions } from "@/components/card-actions";
 import { FloatingAction } from "@/components/floating-action";
-import { ListCard, ListRow } from "@/components/list-row";
 import { PageStatus } from "@/components/page-status";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import type { OrderListItem } from "@/features/orders/api/get-orders";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
-import {
-  isAwaitingPurchase,
-  ORDER_STATUS,
-  orderTotal,
-  productCount,
-  shortDate,
-} from "@/features/orders/lib/order-status";
+import { OrderSummaryCard } from "@/features/orders/components/order-summary-card";
+import { copyOrder } from "@/features/orders/lib/copy-order";
+import { isAwaitingPurchase } from "@/features/orders/lib/order-status";
 import { cn } from "@/lib/utils";
-import { formatChileanPeso } from "@/utils/format-currency";
 import { matchesSearch } from "@/utils/search";
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 30;
 
 const FILTERS: { value: string; label: string; matches: (order: OrderListItem) => boolean }[] = [
   { value: "pending", label: "Pendientes", matches: (order) => order.status === "pending" },
@@ -92,18 +88,27 @@ export default function OrderListNewPage() {
           {search ? `Nada coincide con "${search}"` : "No hay pedidos aquí"}
         </p>
       ) : (
-        <ListCard>
+        <>
+          <p className="px-1 text-sm text-muted-foreground">
+            {orders.length} {orders.length === 1 ? "pedido" : "pedidos"}
+          </p>
           {orders.slice(0, limit).map((order) => (
-            <ListRow
+            <OrderSummaryCard
               key={order.orderId}
-              title={order.localName ?? "Cliente"}
-              detail={`#${order.orderId} · ${shortDate(order.createdAt)} · ${productCount(order.lines.length)}`}
-              amount={formatChileanPeso(orderTotal(order))}
-              badge={ORDER_STATUS[order.status]}
+              order={order}
               onClick={() => navigate(`/order/${order.orderId}`)}
+              actions={
+                <CardActions
+                  actions={[
+                    { label: "Copiar", icon: Copy, onClick: () => copyOrder(order) },
+                    { label: "Editar", icon: Pencil, onClick: () => navigate(`/order/${order.orderId}/edit`) },
+                    { label: "Estado", icon: CircleCheck, onClick: () => navigate(`/order/${order.orderId}`) },
+                  ]}
+                />
+              }
             />
           ))}
-        </ListCard>
+        </>
       )}
       {orders.length > limit && (
         <Button

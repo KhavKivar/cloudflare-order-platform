@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { UserPlus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 
 import { ListRow } from "@/components/list-row";
 import { PageStatus } from "@/components/page-status";
@@ -7,9 +9,13 @@ import { SearchInput } from "@/components/search-input";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
 import { matchesSearch } from "@/utils/search";
 
-type Props = { onSelect: (client: { id: number; name: string }) => void };
+type Props = {
+  header: ReactNode;
+  onSelect: (client: { id: number; name: string }) => void;
+};
 
-export function ClientStep({ onSelect }: Props) {
+export function ClientStep({ header, onSelect }: Props) {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const { data, error, refetch } = useQuery({ queryKey: queryKeys.clients, queryFn: queryFns.clients });
 
@@ -21,14 +27,10 @@ export function ClientStep({ onSelect }: Props) {
   return (
     <>
       <div className="shrink-0 border-b border-border/40 px-4 py-3">
-        <SearchInput value={search} placeholder="¿Para qué cliente es?" onChange={setSearch} />
+        <SearchInput value={search} placeholder="Buscar cliente" onChange={setSearch} />
       </div>
       <div className="min-h-0 flex-1 divide-y divide-border/40 overflow-y-auto overscroll-contain">
-        {clients.length === 0 && (
-          <p className="px-4 py-16 text-center text-muted-foreground">
-            Sin resultados. Los clientes nuevos se crean en Más → Clientes.
-          </p>
-        )}
+        {header}
         {clients.map((client) => (
           <ListRow
             key={client.id}
@@ -37,6 +39,12 @@ export function ClientStep({ onSelect }: Props) {
             onClick={() => onSelect({ id: Number(client.id), name: client.localName })}
           />
         ))}
+        <ListRow
+          title="Crear cliente nuevo"
+          detail={clients.length === 0 ? `No hay ningún cliente "${search}"` : "Si no está en la lista"}
+          leading={<UserPlus className="size-6 shrink-0 text-primary" />}
+          onClick={() => navigate("/client/new", { state: { goBack: true } })}
+        />
       </div>
     </>
   );

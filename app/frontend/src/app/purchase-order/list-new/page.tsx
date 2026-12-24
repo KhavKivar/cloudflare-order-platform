@@ -1,14 +1,24 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { Copy, Pencil } from "lucide-react";
 import { useNavigate } from "react-router";
 
+import { CardActions } from "@/components/card-actions";
 import { FloatingAction } from "@/components/floating-action";
-import { ListCard, ListRow } from "@/components/list-row";
 import { PageStatus } from "@/components/page-status";
 import { Button } from "@/components/ui/button";
 import { productCount, shortDate } from "@/features/orders/lib/order-status";
+import { SupplierLines } from "@/features/purchase-orders/components/supplier-lines";
 import { purchaseOrderListQuery } from "@/features/purchase-orders/config/list-query";
 import { PURCHASE_ORDER_STATUS } from "@/features/purchase-orders/config/status";
+import {
+  copySupplierList,
+  mergeSupplierLines,
+  supplierTotal,
+} from "@/features/purchase-orders/lib/supplier-list";
+import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
+
+const PREVIEW_LINES = 5;
 
 export default function PurchaseOrderListNewPage() {
   const navigate = useNavigate();
@@ -25,20 +35,47 @@ export default function PurchaseOrderListNewPage() {
       {orders.length === 0 ? (
         <p className="py-16 text-center text-muted-foreground">Todavía no hay órdenes de compra</p>
       ) : (
-        <ListCard>
-          {orders.map((order) => (
-            <ListRow
+        orders.map((order) => {
+          const lines = mergeSupplierLines(order.lines);
+          const status = PURCHASE_ORDER_STATUS[order.status];
+          const open = () => navigate(`/purchase-order/${order.purchaseOrderId}`);
+          return (
+            <article
               key={order.purchaseOrderId}
-              title={`Orden #${order.purchaseOrderId}`}
-              detail={`${shortDate(order.createdAt)} · ${productCount(new Set(order.lines.map((line) => line.productId)).size)}`}
-              amount={formatChileanPeso(
-                order.lines.reduce((sum, line) => sum + line.buyPriceSupplier * line.quantity, 0),
-              )}
-              badge={PURCHASE_ORDER_STATUS[order.status]}
-              onClick={() => navigate(`/purchase-order/${order.purchaseOrderId}`)}
-            />
-          ))}
-        </ListCard>
+              className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm"
+            >
+              <button type="button" onClick={open} className="w-full text-left touch-manipulation active:bg-muted/60">
+                <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
+                  <div>
+                    <p className="text-lg font-black leading-snug">Orden #{order.purchaseOrderId}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {shortDate(order.createdAt)} · {productCount(lines.length)}
+                    </p>
+                  </div>
+                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", status.className)}>
+                    {status.label}
+                  </span>
+                </div>
+                <SupplierLines lines={lines.slice(0, PREVIEW_LINES)} />
+                {lines.length > PREVIEW_LINES && (
+                  <p className="px-4 py-2 text-sm font-bold text-muted-foreground">
+                    + {productCount(lines.length - PREVIEW_LINES)} más
+                  </p>
+                )}
+                <div className="flex items-baseline justify-between border-t border-border/40 px-4 py-3">
+                  <span className="text-sm text-muted-foreground">Total al proveedor</span>
+                  <span className="text-xl font-black">{formatChileanPeso(supplierTotal(lines))}</span>
+                </div>
+              </button>
+              <CardActions
+                actions={[
+                  { label: "Copiar", icon: Copy, onClick: () => copySupplierList(order, lines) },
+                  { label: "Abrir y ajustar", icon: Pencil, onClick: open },
+                ]}
+              />
+            </article>
+          );
+        })
       )}
       {hasNextPage && (
         <Button

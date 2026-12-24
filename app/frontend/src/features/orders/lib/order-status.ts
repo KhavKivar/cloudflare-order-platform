@@ -19,6 +19,12 @@ export const isAwaitingPurchase = (order: OrderListItem) =>
 export const orderTotal = (order: { lines: Pick<OrderLine, "pricePerUnit" | "quantity">[] }) =>
   order.lines.reduce((sum, line) => sum + line.pricePerUnit * line.quantity, 0);
 
+export const orderProfit = (order: Pick<OrderListItem, "lines">) =>
+  order.lines.reduce(
+    (sum, line) => sum + (line.pricePerUnit - line.buyPriceSupplier) * line.quantity,
+    0,
+  );
+
 export const productCount = (count: number) => `${count} ${count === 1 ? "producto" : "productos"}`;
 
 export const shortDate = (date: string) =>

@@ -7,35 +7,15 @@ import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { PageStatus } from "@/components/page-status";
 import { Button } from "@/components/ui/button";
 import { deleteOrder } from "@/features/orders/api/delete-order";
-import type { OrderListItem } from "@/features/orders/api/get-orders";
 import { updateOrderStatus, type OrderStatus } from "@/features/orders/api/update-order-status";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
-import { ORDER_STATUS, orderTotal } from "@/features/orders/lib/order-status";
+import { copyOrder } from "@/features/orders/lib/copy-order";
+import { ORDER_STATUS, orderProfit, orderTotal } from "@/features/orders/lib/order-status";
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 
 const STATUSES: OrderStatus[] = ["pending", "delivered", "delivered_paid", "paid", "cancelled"];
-
-const copyOrder = async (order: OrderListItem) => {
-  const text = [
-    `📦 Local: ${order.localName ?? "Cliente"}`,
-    `🗓️ Fecha: ${new Date(order.createdAt).toLocaleDateString("es-CL")}`,
-    "",
-    ...order.lines.map(
-      (line) =>
-        `• ${line.productName ?? "Producto"}: ${line.quantity} x ${formatChileanPeso(line.pricePerUnit)} = ${formatChileanPeso(line.pricePerUnit * line.quantity)}`,
-    ),
-    "",
-    `💰 Total: ${formatChileanPeso(orderTotal(order))}`,
-  ].join("\n");
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success("Pedido copiado");
-  } catch {
-    toast.error("Error al copiar");
-  }
-};
 
 export default function OrderDetailNewPage() {
   const navigate = useNavigate();
@@ -64,10 +44,6 @@ export default function OrderDetailNewPage() {
     const message = data ? "Este pedido ya no existe" : error && "No se pudo cargar el pedido";
     return <PageStatus errorMessage={message} onRetry={refetch} />;
   }
-  const profit = order.lines.reduce(
-    (sum, line) => sum + (line.pricePerUnit - line.buyPriceSupplier) * line.quantity,
-    0,
-  );
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-4">
@@ -98,7 +74,7 @@ export default function OrderDetailNewPage() {
           ))}
         </ul>
         <div className="flex items-end justify-between border-t border-border/60 p-4">
-          <span className="text-sm text-muted-foreground">Ganas {formatChileanPeso(profit)}</span>
+          <span className="text-sm text-muted-foreground">Ganas {formatChileanPeso(orderProfit(order))}</span>
           <span className="text-2xl font-black">{formatChileanPeso(orderTotal(order))}</span>
         </div>
       </section>

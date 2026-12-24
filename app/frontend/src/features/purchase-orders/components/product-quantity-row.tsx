@@ -14,7 +14,7 @@ export type ProductRow = {
   originalQuantity: number;
   quantity: number;
   buyPriceSupplier: number;
-  hasMixedPrices: boolean;
+  buyPrices: number[];
   sizeMl?: number | null;
   batchSize?: number | null;
   clients: { lineId: number; name: string; originalQuantity: number; quantity: number }[];
@@ -72,8 +72,7 @@ export function ProductQuantityRow({ row, disabled, onChange, onReset, onPriceCh
             {productName}
           </p>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {boxes && `${boxes} · `}
-            {formatChileanPeso(row.buyPriceSupplier)} c/u
+            {boxes ?? `${quantity} un`} × {formatChileanPeso(row.buyPriceSupplier)}
           </p>
           {row.clients.length > 0 && (
             <p className="mt-1 text-sm leading-snug text-muted-foreground break-words">
@@ -86,9 +85,9 @@ export function ProductQuantityRow({ row, disabled, onChange, onReset, onPriceCh
         </span>
       </div>
 
-      {row.hasMixedPrices && (
+      {row.buyPrices.length > 1 && (
         <label className="flex items-center justify-between gap-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-          Tiene distintos precios de compra. Usar:
+          Precios de compra: {row.buyPrices.map(formatChileanPeso).join(" y ")}. Usar en esta pantalla:
           <input
             type="number"
             min="1"

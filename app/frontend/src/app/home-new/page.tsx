@@ -28,11 +28,17 @@ export default function HomeNewPage() {
   const openPurchases = (purchaseOrders?.pages.flatMap((page) => page.orders) ?? []).filter(
     (order) => order.status === "pending",
   );
+  const revenue = dailyRevenueFromOrders(data.orders);
   const now = new Date();
-  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const monthProfit = dailyRevenueFromOrders(data.orders)
-    .filter(({ day }) => day.startsWith(month))
-    .reduce((sum, { revenue }) => sum + revenue, 0);
+  const months = [now, new Date(now.getFullYear(), now.getMonth() - 1, 1)].map((date) => {
+    const prefix = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    return {
+      name: date.toLocaleDateString("es-CL", { month: "long" }),
+      profit: revenue
+        .filter(({ day }) => day.startsWith(prefix))
+        .reduce((sum, item) => sum + item.revenue, 0),
+    };
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-4 pb-4">
@@ -95,12 +101,15 @@ export default function HomeNewPage() {
       )}
 
       <ListCard>
-        <ListRow
-          title={`Ganancia de ${now.toLocaleDateString("es-CL", { month: "long" })}`}
-          detail="Ver estadísticas"
-          amount={formatChileanPeso(monthProfit)}
-          onClick={() => navigate("/stats")}
-        />
+        {months.map(({ name, profit }, index) => (
+          <ListRow
+            key={name}
+            title={`Ganancia de ${name}`}
+            detail={index === 0 ? "Este mes" : "Mes anterior"}
+            amount={formatChileanPeso(profit)}
+            onClick={() => navigate("/stats")}
+          />
+        ))}
       </ListCard>
     </div>
   );

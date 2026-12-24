@@ -80,8 +80,11 @@ export function IncludedOrders({ purchaseOrderId, orders, disabled }: Props) {
                 <span className="min-w-0 break-words">
                   <b>{line.quantity}×</b> {line.productName}
                 </span>
-                <span className="shrink-0 text-muted-foreground">
-                  {formatChileanPeso(line.pricePerUnit)} c/u
+                <span className="shrink-0 text-right text-muted-foreground">
+                  <span className="block">Compra {formatChileanPeso(line.buyPriceSupplier)}</span>
+                  <span className="block font-bold text-foreground">
+                    Venta {formatChileanPeso(line.pricePerUnit)}
+                  </span>
                 </span>
               </li>
             ))}

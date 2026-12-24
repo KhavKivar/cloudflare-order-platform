@@ -29,7 +29,7 @@ import { ReviewChangesDialog } from "@/features/purchase-orders/components/revie
 import { purchaseOrderFns, purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { PURCHASE_ORDER_STATUS } from "@/features/purchase-orders/config/status";
 import { buildOrderChanges, type OrderChange } from "@/features/purchase-orders/lib/order-changes";
-import { formatCopyLine } from "@/features/purchase-orders/lib/quantity-format";
+import { copySupplierList, supplierTotal } from "@/features/purchase-orders/lib/supplier-list";
 import {
   useProductDraftsStore,
   type ProductDraft,
@@ -55,14 +55,14 @@ const buildRows = (orders: PurchaseOrderDetail["orders"]): ProductRow[] => {
       originalQuantity: 0,
       quantity: 0,
       buyPriceSupplier: line.buyPriceSupplier,
-      hasMixedPrices: false,
+      buyPrices: [],
       sizeMl: line.sizeMl,
       batchSize: line.batchSize,
       clients: [],
     };
     row.originalQuantity += line.quantity;
     row.quantity += line.quantity;
-    row.hasMixedPrices ||= line.buyPriceSupplier !== row.buyPriceSupplier;
+    if (!row.buyPrices.includes(line.buyPriceSupplier)) row.buyPrices.push(line.buyPriceSupplier);
     row.clients.push({
       lineId: line.lineId,
       name: order.localName ?? "Cliente",
@@ -102,7 +102,7 @@ export default function PurchaseOrderDetailNewPage() {
       originalQuantity: 0,
       quantity: 0,
       buyPriceSupplier: product.buyPriceSupplier,
-      hasMixedPrices: false,
+      buyPrices: [],
       sizeMl: product.sizeMl,
       batchSize: product.batchSize,
       clients: [],
@@ -130,7 +130,7 @@ export default function PurchaseOrderDetailNewPage() {
       quantity: row.quantity,
       lines: row.clients.map(({ lineId, quantity }) => ({ lineId, quantity })),
     }));
-  const total = rows.reduce((sum, row) => sum + row.buyPriceSupplier * row.quantity, 0);
+  const total = supplierTotal(rows);
 
   const statusMutation = useMutation({
     mutationFn: (status: PurchaseOrderStatus) => updatePurchaseOrderStatus(purchaseOrderId, status),
@@ -184,22 +184,6 @@ export default function PurchaseOrderDetailNewPage() {
     },
     onError: () => toast.error("No se pudieron guardar los cambios"),
   });
-
-  const handleCopy = async () => {
-    const text = [
-      `📦 Orden de Compra #${purchaseOrderId}`,
-      "",
-      ...rows.map(formatCopyLine),
-      "",
-      `💰 Total: ${formatChileanPeso(total)}`,
-    ].join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Lista copiada");
-    } catch {
-      toast.error("Error al copiar");
-    }
-  };
 
   if (!purchaseOrder) {
     return (
@@ -322,7 +306,7 @@ export default function PurchaseOrderDetailNewPage() {
           </div>
           {items.length === 0 ? (
             <Button
-              onClick={handleCopy}
+              onClick={() => copySupplierList(purchaseOrder, rows)}
               disabled={rows.length === 0}
               className="h-12 w-full gap-2 rounded-xl text-base font-bold"
             >
