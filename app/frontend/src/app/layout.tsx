@@ -1,9 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { Outlet, useLocation } from "react-router";
 
+import { BottomNav } from "@/components/navbar/bottom-nav";
 import Navbar from "@/components/navbar/navbar";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdatePrompt } from "@/components/update-prompt";
+import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
+
+const TAB_PATHS = ["/", "/order", "/purchase-order", "/more"];
+const MORE_PATHS = ["/client", "/product", "/stats"];
 
 type NavbarConfig = {
   title: string;
@@ -15,6 +20,9 @@ type NavbarConfig = {
 
 export default function Layout() {
   const location = useLocation();
+  const isNew = useFlowVersionStore((state) => state.version) === "new";
+  const isTab = isNew && TAB_PATHS.includes(location.pathname);
+  const isUnderMore = isNew && MORE_PATHS.includes(location.pathname);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
@@ -65,7 +73,6 @@ export default function Layout() {
       return {
         title: "Detalle del pedido",
         showBack: true,
-        backTo: "/order",
       };
     }
     if (
@@ -93,6 +100,8 @@ export default function Layout() {
       };
     }
     switch (location.pathname) {
+      case "/more":
+        return { title: "Más" };
       case "/order":
         return {
           title: "Pedidos",
@@ -160,18 +169,19 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen">
-      <Toaster position="bottom-center" />
+      <Toaster position={isNew ? "top-center" : "bottom-center"} />
       <UpdatePrompt />
       <Navbar
         title={navbarConfig.title}
         subtitle={navbarConfig.subtitle}
-        showBack={navbarConfig.showBack}
-        backTo={navbarConfig.backTo}
+        showBack={navbarConfig.showBack && !isTab}
+        backTo={isUnderMore ? "/more" : navbarConfig.backTo}
         action={navbarConfig.action}
       />
       <main>
         <Outlet />
       </main>
+      {(isTab || isUnderMore) && <BottomNav />}
     </div>
   );
 }

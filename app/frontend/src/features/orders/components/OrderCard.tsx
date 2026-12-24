@@ -99,7 +99,7 @@ const SEGMENTED_OPTIONS: {
   },
 ];
 
-const SWITCHABLE_STATUSES = new Set(["pending", "cancelled", "delivered", "delivered_paid", "paid"]);
+const SWITCHABLE_STATUSES = new Set(["pending", "cancelled", "delivered_paid", "paid"]);
 
 const OFFLINE_MESSAGE = "Esta acción requiere conexión a internet";
 const LINKED_TO_PURCHASE_ORDER_MESSAGE =

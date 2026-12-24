@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
+import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/features/orders/config/constants";
 import { getProducts } from "@/features/products/api/get-products";
+import { deletePurchaseOrder } from "@/features/purchase-orders/api/delete-purchase-order";
 import type { PurchaseOrderDetail } from "@/features/purchase-orders/api/get-purchase-order";
 import {
   previewPurchaseOrderProducts,
@@ -25,6 +27,7 @@ import {
 } from "@/features/purchase-orders/components/product-quantity-row";
 import { ReviewChangesDialog } from "@/features/purchase-orders/components/review-changes-dialog";
 import { purchaseOrderFns, purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
+import { PURCHASE_ORDER_STATUS } from "@/features/purchase-orders/config/status";
 import { buildOrderChanges, type OrderChange } from "@/features/purchase-orders/lib/order-changes";
 import { formatCopyLine } from "@/features/purchase-orders/lib/quantity-format";
 import {
@@ -35,11 +38,7 @@ import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 
-const STATUS_OPTIONS: { value: PurchaseOrderStatus; label: string; activeClass: string }[] = [
-  { value: "pending", label: "Pendiente", activeClass: "bg-amber-500/20 text-amber-700 dark:text-amber-400" },
-  { value: "received", label: "Recibido", activeClass: "bg-blue-500/15 text-blue-700 dark:text-blue-400" },
-  { value: "paid", label: "Pagado", activeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-];
+const STATUSES: PurchaseOrderStatus[] = ["pending", "received", "paid"];
 
 const NO_DRAFT: ReadonlyMap<number, ProductDraft> = new Map();
 
@@ -143,6 +142,18 @@ export default function PurchaseOrderDetailNewPage() {
     onError: () => toast.error("No se pudo actualizar el estado"),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: () => deletePurchaseOrder(purchaseOrderId),
+    onSuccess: () => {
+      toast.success("Orden eliminada");
+      clearDraft(purchaseOrderId);
+      navigate("/purchase-order", { replace: true });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders });
+    },
+    onError: () => toast.error("No se pudo eliminar la orden"),
+  });
+
   const previewMutation = useMutation({
     mutationFn: async () => {
       const [detail, plan] = await Promise.all([
@@ -221,19 +232,19 @@ export default function PurchaseOrderDetailNewPage() {
           </span>
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border/60 bg-card p-1">
-          {STATUS_OPTIONS.map((option) => (
+          {STATUSES.map((status) => (
             <button
-              key={option.value}
+              key={status}
               type="button"
-              aria-pressed={purchaseOrder.status === option.value}
+              aria-pressed={purchaseOrder.status === status}
               disabled={isOffline || statusMutation.isPending}
-              onClick={() => statusMutation.mutate(option.value)}
+              onClick={() => statusMutation.mutate(status)}
               className={cn(
                 "h-11 rounded-xl text-sm font-bold text-muted-foreground touch-manipulation disabled:opacity-60",
-                purchaseOrder.status === option.value && option.activeClass,
+                purchaseOrder.status === status && PURCHASE_ORDER_STATUS[status].className,
               )}
             >
-              {option.label}
+              {PURCHASE_ORDER_STATUS[status].label}
             </button>
           ))}
         </div>
@@ -289,6 +300,15 @@ export default function PurchaseOrderDetailNewPage() {
       )}
 
       <ChangesHistory purchaseOrderId={purchaseOrderId} />
+
+      <ConfirmDeleteButton
+        label="Eliminar orden"
+        title={`¿Eliminar la orden #${purchaseOrderId}?`}
+        description="Sus pedidos no se borran: quedan sin orden de compra, con el estado que tienen ahora. El historial de cambios sí se borra."
+        disabled={isOffline}
+        isDeleting={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+      />
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-lg flex-col gap-2">

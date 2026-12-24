@@ -1,12 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router";
 
 import {
   addSelectedPurchaseOrder,
-  cleanSelectedPurchaseOrder,
   removeSelectedPurchaseOrder,
-  setSelectedPurchaseOrder,
   selectedPurchaseOrder,
 } from "@/app/purchaseOrderSlice";
 import { Button } from "@/components/ui/button";
@@ -15,12 +13,7 @@ import {
   type OrderListItem,
 } from "@/features/orders/api/get-orders";
 import OrderCard from "@/features/orders/components/OrderCard";
-import { createPurchaseOrder } from "@/features/purchase-orders/api/create-purchase-orders";
-import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
-import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 import { useAppSelector } from "@/hooks/redux.hooks";
-import { useOfflineStatus } from "@/hooks/use-offline";
-import { toast } from "sonner";
 
 import { ArrowRight, Package, ShoppingCart } from "lucide-react";
 
@@ -56,30 +49,8 @@ export default function PurchaseOrderSelectPage() {
     dispatch(addSelectedPurchaseOrder(order));
   };
 
-  const isNewVersion = useFlowVersionStore((state) => state.version) === "new";
-  const { isOffline } = useOfflineStatus();
-  const queryClient = useQueryClient();
-  const createMutation = useMutation({
-    mutationFn: createPurchaseOrder,
-    onSuccess: ({ purchaseOrder }) => {
-      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-      dispatch(cleanSelectedPurchaseOrder());
-      navigate(`/purchase-order/${purchaseOrder.id}`, { replace: true });
-    },
-    onError: () => toast.error("No se pudo crear la orden de compra"),
-  });
-  const allSelected = selectedOrders.length === ordersDataFiltered?.length;
-  const nextDisabled =
-    selectedOrders.length === 0 || (isNewVersion && (isOffline || createMutation.isPending));
-
   const handleGoToSummary = () => {
     if (selectedOrders.length === 0) {
-      return;
-    }
-    // En la versión nueva la orden se crea al tiro y se edita en su detalle.
-    if (isNewVersion) {
-      createMutation.mutate({ orderListIds: selectedOrders.map((order) => order.orderId) });
       return;
     }
     navigate("/purchase-order/new/summary");
@@ -117,10 +88,10 @@ export default function PurchaseOrderSelectPage() {
             </div>
             <Button
               onClick={handleGoToSummary}
-              disabled={nextDisabled}
+              disabled={selectedOrders.length === 0}
               className="px-6"
             >
-              {isNewVersion ? "Crear orden" : "Confirmar selección"}
+              Confirmar selección
               <ArrowRight className="ml-2 size-4" />
             </Button>
           </div>
@@ -152,16 +123,6 @@ export default function PurchaseOrderSelectPage() {
                 hay registros.
               </p>
             </div>
-          )}
-
-          {isNewVersion && !!ordersDataFiltered?.length && (
-            <Button
-              variant="outline"
-              onClick={() => dispatch(setSelectedPurchaseOrder(allSelected ? [] : ordersDataFiltered))}
-              className="h-12 w-full rounded-xl text-base font-bold"
-            >
-              {allSelected ? "Quitar selección" : `Elegir todos (${ordersDataFiltered.length})`}
-            </Button>
           )}
 
           <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
@@ -201,10 +162,10 @@ export default function PurchaseOrderSelectPage() {
           </div>
           <Button
             onClick={handleGoToSummary}
-            disabled={nextDisabled}
+            disabled={selectedOrders.length === 0}
             className="flex-1 h-12 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-lg shadow-primary/20 disabled:opacity-40"
           >
-            {isNewVersion ? (createMutation.isPending ? "Creando..." : "Crear orden") : "Siguiente"}
+            Siguiente
             <ArrowRight className="ml-2 size-4" />
           </Button>
         </div>

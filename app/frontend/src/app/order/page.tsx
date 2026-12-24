@@ -16,7 +16,6 @@ import { deleteOrder } from "@/features/orders/api/delete-order";
 import { getOrders, type OrderListItem, type OrdersResponse } from "@/features/orders/api/get-orders";
 import { type OrderStatus, updateOrderStatus } from "@/features/orders/api/update-order-status";
 import { queryKeys } from "@/features/orders/config/constants";
-import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 import OrderCard from "@/features/orders/components/OrderCard";
 
 export default function OrdersListPage() {
@@ -24,7 +23,6 @@ export default function OrdersListPage() {
   const { isOffline } = useOfflineStatus();
   const queryClient = useQueryClient();
 
-  const flowVersion = useFlowVersionStore((state) => state.version);
   const [search, setSearch] = useState("");
   const [searchByProduct, setSearchByProduct] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("pending");
@@ -165,7 +163,6 @@ export default function OrdersListPage() {
           <div className="flex gap-2 overflow-x-auto no-scrollbar">
             {[
               { value: "pending",   label: "Pendiente" },
-              ...(flowVersion === "new" ? [{ value: "delivered", label: "Entregados" }] : []),
               { value: "all",       label: "Todos" },
               { value: "cancelled", label: "Cancelados" },
               { value: "no_oc",     label: "Sin OC" },

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import { cleanSelectedPurchaseOrder } from "@/app/purchaseOrderSlice";
@@ -21,6 +22,7 @@ const VERSION_NAMES = { old: "versión antigua", new: "versión nueva" };
 
 export function VersionSwitcher() {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const dispatch = useAppDispatch();
   const { version, setVersion } = useFlowVersionStore();
@@ -29,6 +31,7 @@ export function VersionSwitcher() {
   // Pedidos y órdenes de compra son distintos en cada versión: lo guardado en
   // caché de la otra versión se descarta y se vuelve a pedir.
   const handleConfirm = () => {
+    navigate("/", { replace: true });
     setVersion(next);
     dispatch(cleanSelectedPurchaseOrder());
     for (const queryKey of [

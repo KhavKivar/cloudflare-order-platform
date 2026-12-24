@@ -151,8 +151,6 @@ export default function PurchaseOrdersListPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["purchase-order"] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
       setOpenStripId(null);
     },
     onSettled: () => setUpdatingOrderId(null),

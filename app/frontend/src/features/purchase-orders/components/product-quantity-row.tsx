@@ -2,7 +2,7 @@ import { Undo2, Users } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { QuantityStepper } from "@/features/purchase-orders/components/quantity-stepper";
+import { QuantityStepper } from "@/components/quantity-stepper";
 import { formatQuantityFor200ml, is200mlProduct } from "@/features/purchase-orders/lib/quantity-format";
 import type { ProductDraft } from "@/features/purchase-orders/state/use-product-drafts";
 import { cn } from "@/lib/utils";
