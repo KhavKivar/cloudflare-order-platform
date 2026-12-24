@@ -1,8 +1,9 @@
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 type Action = { label: string; icon: LucideIcon; onClick: () => void };
 
-export function CardActions({ actions }: { actions: Action[] }) {
+export function CardActions({ actions, children }: { actions: Action[]; children?: ReactNode }) {
   return (
     <div className="flex divide-x divide-border/60 border-t border-border/60">
       {actions.map(({ label, icon: Icon, onClick }) => (
@@ -16,6 +17,7 @@ export function CardActions({ actions }: { actions: Action[] }) {
           {label}
         </button>
       ))}
+      {children}
     </div>
   );
 }

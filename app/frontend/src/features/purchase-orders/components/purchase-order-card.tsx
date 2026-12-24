@@ -6,6 +6,7 @@ import { CardActions } from "@/components/card-actions";
 import { StatusBadge, StatusToggle } from "@/components/status-picker";
 import { productCount, shortDate } from "@/features/orders/lib/order-status";
 import type { PurchaseOrderListItem } from "@/features/purchase-orders/api/get-purchase-orders";
+import { DeletePurchaseOrderButton } from "@/features/purchase-orders/components/delete-purchase-order-button";
 import { PurchaseOrderStatusStrip } from "@/features/purchase-orders/components/purchase-order-status-strip";
 import { SupplierLines } from "@/features/purchase-orders/components/supplier-lines";
 import { PURCHASE_ORDER_STATUS } from "@/features/purchase-orders/config/status";
@@ -77,9 +78,11 @@ export function PurchaseOrderCard({ order }: { order: PurchaseOrderListItem }) {
       <CardActions
         actions={[
           { label: "Copiar", icon: Copy, onClick: () => copySupplierList(order, lines) },
-          { label: "Abrir y ajustar", icon: Pencil, onClick: open },
+          { label: "Ajustar", icon: Pencil, onClick: open },
         ]}
-      />
+      >
+        <DeletePurchaseOrderButton purchaseOrderId={order.purchaseOrderId} label="Eliminar" inCard />
+      </CardActions>
     </article>
   );
 }

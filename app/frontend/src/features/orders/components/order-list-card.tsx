@@ -1,10 +1,11 @@
-import { Copy, Pencil } from "lucide-react";
+import { ClipboardList, Copy, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { CardActions } from "@/components/card-actions";
 import { StatusStrip, StatusToggle } from "@/components/status-picker";
 import type { OrderListItem } from "@/features/orders/api/get-orders";
+import { DeleteOrderButton } from "@/features/orders/components/delete-order-button";
 import { OrderSummaryCard } from "@/features/orders/components/order-summary-card";
 import { copyOrder } from "@/features/orders/lib/copy-order";
 import { ORDER_STATUS, ORDER_STATUSES } from "@/features/orders/lib/order-status";
@@ -45,8 +46,19 @@ export function OrderListCard({ order }: { order: OrderListItem }) {
           actions={[
             { label: "Copiar", icon: Copy, onClick: () => copyOrder(order) },
             { label: "Editar", icon: Pencil, onClick: () => navigate(`/order/${order.orderId}/edit`) },
+            ...(order.purchaseOrderId
+              ? [
+                  {
+                    label: `Orden #${order.purchaseOrderId}`,
+                    icon: ClipboardList,
+                    onClick: () => navigate(`/purchase-order/${order.purchaseOrderId}`),
+                  },
+                ]
+              : []),
           ]}
-        />
+        >
+          {!order.purchaseOrderId && <DeleteOrderButton orderId={order.orderId} label="Eliminar" inCard />}
+        </CardActions>
       }
     />
   );

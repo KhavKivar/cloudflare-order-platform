@@ -4,17 +4,16 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
-import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { StatusToggle } from "@/components/status-picker";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/features/orders/config/constants";
 import { getProducts } from "@/features/products/api/get-products";
-import { deletePurchaseOrder } from "@/features/purchase-orders/api/delete-purchase-order";
 import {
   previewPurchaseOrderProducts,
   updatePurchaseOrderProducts,
 } from "@/features/purchase-orders/api/update-purchase-order-products";
 import { ChangesHistory } from "@/features/purchase-orders/components/changes-history";
+import { DeletePurchaseOrderButton } from "@/features/purchase-orders/components/delete-purchase-order-button";
 import { IncludedOrders } from "@/features/purchase-orders/components/included-orders";
 import { ProductQuantityRow } from "@/features/purchase-orders/components/product-quantity-row";
 import { PurchaseOrderStatusStrip } from "@/features/purchase-orders/components/purchase-order-status-strip";
@@ -60,18 +59,6 @@ export default function PurchaseOrderDetailNewPage() {
   const total = supplierTotal(rows);
 
   const statusMutation = usePurchaseOrderStatus(purchaseOrderId);
-
-  const deleteMutation = useMutation({
-    mutationFn: () => deletePurchaseOrder(purchaseOrderId),
-    onSuccess: () => {
-      toast.success("Orden eliminada");
-      clearDraft(purchaseOrderId);
-      navigate("/purchase-order", { replace: true });
-      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders });
-    },
-    onError: () => toast.error("No se pudo eliminar la orden"),
-  });
 
   const previewMutation = useMutation({
     mutationFn: async () => {
@@ -200,13 +187,10 @@ export default function PurchaseOrderDetailNewPage() {
 
       <ChangesHistory purchaseOrderId={purchaseOrderId} />
 
-      <ConfirmDeleteButton
+      <DeletePurchaseOrderButton
+        purchaseOrderId={purchaseOrderId}
         label="Eliminar orden"
-        title={`¿Eliminar la orden #${purchaseOrderId}?`}
-        description="Sus pedidos no se borran: quedan sin orden de compra, con el estado que tienen ahora. El historial de cambios sí se borra."
-        disabled={isOffline}
-        isDeleting={deleteMutation.isPending}
-        onConfirm={() => deleteMutation.mutate()}
+        onDeleted={() => navigate("/purchase-order", { replace: true })}
       />
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

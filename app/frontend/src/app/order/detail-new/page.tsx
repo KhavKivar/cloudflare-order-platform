@@ -1,14 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Copy, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { toast } from "sonner";
 
-import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { PageStatus } from "@/components/page-status";
 import { StatusStrip, StatusToggle } from "@/components/status-picker";
 import { Button } from "@/components/ui/button";
-import { deleteOrder } from "@/features/orders/api/delete-order";
+import { DeleteOrderButton } from "@/features/orders/components/delete-order-button";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
 import { copyOrder } from "@/features/orders/lib/copy-order";
 import { ORDER_STATUS, ORDER_STATUSES, orderProfit, orderTotal } from "@/features/orders/lib/order-status";
@@ -19,21 +17,11 @@ import { formatChileanPeso } from "@/utils/format-currency";
 export default function OrderDetailNewPage() {
   const navigate = useNavigate();
   const orderId = Number(useParams().id);
-  const queryClient = useQueryClient();
   const { isOffline } = useOfflineStatus();
   const { data, error, refetch } = useQuery({ queryKey: queryKeys.orders, queryFn: queryFns.orders });
 
   const [isPicking, setIsPicking] = useState(false);
   const statusMutation = useOrderStatus(orderId);
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteOrder(orderId),
-    onSuccess: () => {
-      toast.success("Pedido eliminado");
-      navigate("/order", { replace: true });
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders });
-    },
-    onError: () => toast.error("No se pudo eliminar el pedido"),
-  });
 
   const order = data?.orders.find((item) => item.orderId === orderId);
   if (!order) {
@@ -119,13 +107,10 @@ export default function OrderDetailNewPage() {
           <ChevronRight className="size-5" />
         </Button>
       ) : (
-        <ConfirmDeleteButton
+        <DeleteOrderButton
+          orderId={orderId}
           label="Eliminar pedido"
-          title={`¿Eliminar el pedido #${orderId}?`}
-          description="Se borra para siempre. Si solo se cayó la venta, puedes marcarlo como Cancelado."
-          disabled={isOffline}
-          isDeleting={deleteMutation.isPending}
-          onConfirm={() => deleteMutation.mutate()}
+          onDeleted={() => navigate("/order", { replace: true })}
         />
       )}
     </div>

@@ -10,27 +10,34 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useOfflineStatus } from "@/hooks/use-offline";
+import { cn } from "@/lib/utils";
 
 type Props = {
   label: string;
   title: string;
   description: string;
-  disabled: boolean;
+  // Como un botón más de la fila de acciones de una tarjeta.
+  inCard?: boolean;
   isDeleting: boolean;
   onConfirm: () => void;
 };
 
-export function ConfirmDeleteButton({ label, title, description, disabled, isDeleting, onConfirm }: Props) {
+export function ConfirmDeleteButton({ label, title, description, inCard, isDeleting, onConfirm }: Props) {
+  const { isOffline } = useOfflineStatus();
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
           variant="ghost"
-          disabled={disabled}
-          className="h-12 w-full gap-2 rounded-xl text-base font-bold text-destructive"
+          disabled={isOffline}
+          className={cn(
+            "h-12 gap-2 font-bold text-destructive touch-manipulation",
+            inCard ? "flex-1 rounded-none text-sm" : "w-full rounded-xl text-base",
+          )}
         >
-          <Trash2 className="size-5" />
+          <Trash2 className={inCard ? "size-4" : "size-5"} />
           {label}
         </Button>
       </DialogTrigger>
@@ -45,7 +52,7 @@ export function ConfirmDeleteButton({ label, title, description, disabled, isDel
           </Button>
           <Button
             variant="destructive"
-            disabled={disabled || isDeleting}
+            disabled={isOffline || isDeleting}
             onClick={onConfirm}
             className="h-12 rounded-xl font-bold"
           >
