@@ -17,6 +17,7 @@ import {
   type PurchaseOrderStatus,
 } from "@/features/purchase-orders/api/update-purchase-order-status";
 import { AddProductDialog } from "@/features/purchase-orders/components/add-product-dialog";
+import { ChangesHistory } from "@/features/purchase-orders/components/changes-history";
 import { IncludedOrders } from "@/features/purchase-orders/components/included-orders";
 import {
   ProductQuantityRow,
@@ -113,6 +114,7 @@ export default function PurchaseOrderDetailNewPage() {
     mutationFn: (status: PurchaseOrderStatus) => updatePurchaseOrderStatus(purchaseOrderId, status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders });
       return queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(purchaseOrderId) });
     },
     onError: () => toast.error("No se pudo actualizar el estado"),
@@ -141,6 +143,7 @@ export default function PurchaseOrderDetailNewPage() {
     mutationFn: updatePurchaseOrderProducts,
     onSuccess: (detail) => {
       queryClient.setQueryData(purchaseOrderKeys.detail(purchaseOrderId), detail);
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.changes(purchaseOrderId) });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.orders });
       clearDraft(purchaseOrderId);
@@ -211,6 +214,9 @@ export default function PurchaseOrderDetailNewPage() {
             </button>
           ))}
         </div>
+        <p className="px-1 text-sm text-muted-foreground">
+          Al marcar Recibido, los pedidos quedan Entregados; al marcar Pagado, Completados.
+        </p>
       </header>
 
       <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
@@ -258,6 +264,8 @@ export default function PurchaseOrderDetailNewPage() {
           Guarda o descarta los cambios de productos para agregar o sacar pedidos.
         </p>
       )}
+
+      <ChangesHistory purchaseOrderId={purchaseOrderId} />
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-lg flex-col gap-2">
