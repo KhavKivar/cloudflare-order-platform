@@ -40,7 +40,7 @@ export default function NewClientPage() {
       toast.error("Esta acción requiere conexión a internet");
       return;
     }
-    const phone = `56${data.phone}`;
+    const phone = data.phone ? `56${data.phone}` : null;
     mutate({ ...data, phone, phoneId: phone });
   };
 
@@ -160,7 +160,7 @@ export default function NewClientPage() {
                 errors.phone ? "text-destructive" : "text-muted-foreground/60",
               )}
             >
-              Teléfono
+              Teléfono (opcional)
             </label>
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-1.5 border-r border-border/40 pr-3">

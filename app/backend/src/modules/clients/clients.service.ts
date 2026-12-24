@@ -67,7 +67,7 @@ export class ClientService {
         .values({
           localName: input.localName,
           address: input.address,
-          phone: input.phone,
+          phone: input.phone ?? null,
           phoneId: input.phoneId ?? null,
         })
         .returning();

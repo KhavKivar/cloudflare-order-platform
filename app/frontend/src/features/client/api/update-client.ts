@@ -9,17 +9,22 @@ export const UpdateClientDtoSchema = z.object({
   phone: z
     .string()
     .regex(
-      /^569\d{8}$/,
+      /^\+?569\d{8}$/,
       "El teléfono debe ser un celular chileno válido (ej: 56912345678)",
-    ),
-  phoneId: z.string().optional(),
+    )
+    .or(z.literal("")),
 });
 
 export type UpdateClientDto = z.infer<typeof UpdateClientDtoSchema>;
 
+export type UpdateClientRequest = Omit<UpdateClientDto, "phone"> & {
+  phone: string | null;
+  phoneId: string | null;
+};
+
 export const updateClient = async (
   id: number | string,
-  updateDto: UpdateClientDto,
+  updateDto: UpdateClientRequest,
 ): Promise<Client> => {
   const res = await httpClient.patch(`/clients/${id}`, updateDto);
 

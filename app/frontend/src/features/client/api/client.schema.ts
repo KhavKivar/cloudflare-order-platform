@@ -5,8 +5,8 @@ export const clientSchema = z.object({
   name: z.string(),
   localName: z.string(),
   address: z.string(),
-  phone: z.string(),
-  phoneId: z.string(),
+  phone: z.string().nullable(),
+  phoneId: z.string().nullable(),
 });
 
 export type Client = z.infer<typeof clientSchema>;

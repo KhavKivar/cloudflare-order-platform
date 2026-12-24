@@ -50,6 +50,7 @@ import {
   updateClient,
   UpdateClientDtoSchema,
   type UpdateClientDto,
+  type UpdateClientRequest,
 } from "@/features/client/api/update-client";
 
 export default function ClientsAllPage() {
@@ -72,7 +73,6 @@ export default function ClientsAllPage() {
       localName: "",
       address: "",
       phone: "",
-      phoneId: "",
     },
   });
 
@@ -84,12 +84,11 @@ export default function ClientsAllPage() {
       localName: editingClient.localName ?? "",
       address: editingClient.address ?? "",
       phone: editingClient.phone ?? "",
-      phoneId: editingClient.phoneId ?? "",
     });
   }, [editingClient, reset]);
 
   const updateMutation = useMutation({
-    mutationFn: (payload: { id: number | string; data: UpdateClientDto }) =>
+    mutationFn: (payload: { id: number | string; data: UpdateClientRequest }) =>
       updateClient(payload.id, payload.data),
     onSuccess: () => {
       toast.success("Cliente actualizado correctamente");
@@ -142,7 +141,7 @@ export default function ClientsAllPage() {
     }
     updateMutation.mutate({
       id: editingClient.id,
-      data: { ...formData, phoneId: formData.phone },
+      data: { ...formData, phone: formData.phone || null, phoneId: formData.phone || null },
     });
   };
 
@@ -435,7 +434,7 @@ export default function ClientsAllPage() {
                 }) => (
                   <FormItem>
                     <FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                      Teléfono
+                      Teléfono (opcional)
                     </FormLabel>
                     <FormControl>
                       <Input
