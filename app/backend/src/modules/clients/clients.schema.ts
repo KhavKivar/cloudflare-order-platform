@@ -31,7 +31,6 @@ export const clientCreateSchema = z.object({
 export const clientUpdateSchema = z.object({
   localName: z.string().min(4, "Local name must be at least 4 characters long").optional(),
   address: z.string().optional(),
-  // Los clientes creados por WhatsApp quedaron guardados como +569…
   phone: z.string().regex(/^\+?569\d{8}$/, {
     message: "Phone must be a valid Chilean mobile number (e.g., 56912345678)",
   }).nullable().optional(),

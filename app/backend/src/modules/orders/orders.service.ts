@@ -1,29 +1,92 @@
-import { eq, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 import { DrizzleD1Database } from "drizzle-orm/d1";
 import { clients, orderLines, orders, products } from "../../db/schema.js";
 import {
   CLIENT_NOT_FOUND,
+  ORDER_HAS_PURCHASE_ORDER,
   ORDER_NOT_FOUND,
   PRODUCT_NOT_FOUND,
 } from "../../utils/error_enum.js";
 import { ClientService } from "../clients/clients.service.js";
-import { ProductService } from "../products/products.service.js";
 import {
   CreateOrderInput,
   OrderListItem,
   UpdateOrderInput,
 } from "./orders.schema.js";
 
+function buildSupplierPriceMap(
+  productIds: number[],
+  productRows: { id: number; buyPriceSupplier: number }[],
+) {
+  const uniqueProductIds = [...new Set(productIds)];
+  if (productRows.length !== uniqueProductIds.length) {
+    throw new Error(PRODUCT_NOT_FOUND);
+  }
+  return new Map(
+    productRows.map((product) => [product.id, product.buyPriceSupplier]),
+  );
+}
+
+export type GetOrdersParams = {
+  status?: string;
+  search?: string;
+  searchByProduct?: boolean;
+};
+
 export class OrderService {
   private readonly clientService: ClientService;
-  private readonly productService: ProductService;
 
   constructor(private readonly db: DrizzleD1Database<any>) {
     this.clientService = new ClientService(db);
-    this.productService = new ProductService(db);
   }
 
-  async getOrders(): Promise<OrderListItem[]> {
+  // El costo se congela en la línea al crear o editar el pedido, para que
+  // cambiar el precio del producto no reescriba la ganancia histórica.
+  private async getSupplierPrices(productIds: number[]) {
+    const uniqueProductIds = [...new Set(productIds)];
+    if (uniqueProductIds.length === 0) return new Map<number, number>();
+    const productRows = await this.db
+      .select({
+        id: products.id,
+        buyPriceSupplier: products.buyPriceSupplier,
+      })
+      .from(products)
+      .where(inArray(products.id, uniqueProductIds))
+      .all();
+    return buildSupplierPriceMap(uniqueProductIds, productRows);
+  }
+
+  async getOrders(params?: GetOrdersParams): Promise<OrderListItem[]> {
+    const conditions = [];
+    if (params?.status && params.status !== "all") {
+      conditions.push(eq(orders.status, params.status as any));
+    }
+    if (params?.search?.trim()) {
+      const term = `%${params.search.trim()}%`;
+      if (params.searchByProduct) {
+        const matchingOrderIds = await this.db
+          .selectDistinct({ orderId: orderLines.orderId })
+          .from(orderLines)
+          .innerJoin(products, eq(orderLines.productId, products.id))
+          .where(like(products.name, term))
+          .all();
+        if (matchingOrderIds.length === 0) return [];
+        conditions.push(
+          inArray(
+            orders.id,
+            matchingOrderIds.map((r) => r.orderId),
+          ),
+        );
+      } else {
+        conditions.push(
+          or(
+            like(clients.localName, term),
+            like(sql`CAST(${orders.id} AS TEXT)`, term),
+          ),
+        );
+      }
+    }
+
     const rows = await this.db
       .select({
         createdAt: orders.createdAt,
@@ -38,7 +101,7 @@ export class OrderService {
         lineTotal: orderLines.lineTotal,
         phone: clients.phone,
         productName: products.name,
-        buyPriceSupplier: products.buyPriceSupplier,
+        buyPriceSupplier: orderLines.buyPriceSupplier,
         purchaseOrderId: orders.purchaseOrderId,
         status: orders.status,
       })
@@ -46,6 +109,7 @@ export class OrderService {
       .innerJoin(clients, eq(orders.clientId, clients.id))
       .innerJoin(orderLines, eq(orderLines.orderId, orders.id))
       .leftJoin(products, eq(orderLines.productId, products.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
       .all();
 
     const ordersMap = new Map<number, OrderListItem>();
@@ -82,10 +146,9 @@ export class OrderService {
     const client = await this.clientService.getClientById(input.clientId);
     if (!client) throw new Error(CLIENT_NOT_FOUND);
 
-    for (const item of input.items) {
-      const product = await this.productService.getProductById(item.productId);
-      if (!product) throw new Error(PRODUCT_NOT_FOUND);
-    }
+    const supplierPrices = await this.getSupplierPrices(
+      input.items.map((item) => item.productId),
+    );
 
     try {
       const orderResults = await this.db
@@ -99,6 +162,7 @@ export class OrderService {
         orderId: createdOrder.id,
         productId: item.productId,
         pricePerUnit: item.pricePerUnit,
+        buyPriceSupplier: supplierPrices.get(item.productId)!,
         quantity: item.quantity,
       }));
 
@@ -132,7 +196,7 @@ export class OrderService {
         lineTotal: orderLines.lineTotal,
         phone: clients.phone,
         productName: products.name,
-        buyPriceSupplier: products.buyPriceSupplier,
+        buyPriceSupplier: orderLines.buyPriceSupplier,
         purchaseOrderId: orders.purchaseOrderId,
         status: orders.status,
       })
@@ -187,7 +251,7 @@ export class OrderService {
         lineTotal: orderLines.lineTotal,
         phone: clients.phone,
         productName: products.name,
-        buyPriceSupplier: products.buyPriceSupplier,
+        buyPriceSupplier: orderLines.buyPriceSupplier,
         purchaseOrderId: orders.purchaseOrderId,
         status: orders.status,
       })
@@ -243,7 +307,7 @@ export class OrderService {
         lineTotal: orderLines.lineTotal,
         phone: clients.phone,
         productName: products.name,
-        buyPriceSupplier: products.buyPriceSupplier,
+        buyPriceSupplier: orderLines.buyPriceSupplier,
         purchaseOrderId: orders.purchaseOrderId,
         status: orders.status,
       })
@@ -251,7 +315,13 @@ export class OrderService {
       .innerJoin(clients, eq(orders.clientId, clients.id))
       .innerJoin(orderLines, eq(orderLines.orderId, orders.id))
       .leftJoin(products, eq(orderLines.productId, products.id))
-      .where(or(isNull(orders.purchaseOrderId), eq(orders.purchaseOrderId, purchaseOrderId)))
+      .where(
+        and(
+          or(isNull(orders.purchaseOrderId), eq(orders.purchaseOrderId, purchaseOrderId)),
+          ne(orders.status, "cancelled"),
+          ne(orders.status, "paid"),
+        ),
+      )
       .all();
 
     const ordersMap = new Map<number, OrderListItem>();
@@ -286,6 +356,10 @@ export class OrderService {
 
   async updateOrder(id: number, input: UpdateOrderInput) {
     try {
+      const supplierPrices = await this.getSupplierPrices(
+        input.items.map((item) => item.productId),
+      );
+
       const orderResults = await this.db
         .update(orders)
         .set({ clientId: input.clientId })
@@ -305,6 +379,7 @@ export class OrderService {
         orderId: updatedOrder.id,
         productId: item.productId,
         pricePerUnit: item.pricePerUnit,
+        buyPriceSupplier: supplierPrices.get(item.productId)!,
         quantity: item.quantity,
       }));
 
@@ -324,6 +399,16 @@ export class OrderService {
   }
 
   async deleteOrder(id: number) {
+    const existing = await this.db
+      .select({ purchaseOrderId: orders.purchaseOrderId })
+      .from(orders)
+      .where(eq(orders.id, id))
+      .all();
+    if (existing.length === 0) throw new Error(ORDER_NOT_FOUND);
+    if (existing[0].purchaseOrderId !== null) {
+      throw new Error(ORDER_HAS_PURCHASE_ORDER);
+    }
+
     // We do these in sequence since interactive transactions are not supported well in D1
     await this.db.delete(orderLines).where(eq(orderLines.orderId, id));
     const results = await this.db

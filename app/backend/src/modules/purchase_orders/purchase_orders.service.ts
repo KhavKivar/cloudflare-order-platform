@@ -45,9 +45,11 @@ export class PurchaseOrderService {
         productName: products.name,
         orderId: orders.id,
         sellPriceClient: orderLines.pricePerUnit,
-        buyPriceSupplier: products.buyPriceSupplier,
+        buyPriceSupplier: orderLines.buyPriceSupplier,
         quantity: orderLines.quantity,
         lineTotal: orderLines.lineTotal,
+        sizeMl: products.sizeMl,
+        batchSize: products.batchSize,
       })
       .from(purchaseOrders)
       .leftJoin(orders, eq(orders.purchaseOrderId, purchaseOrders.id))
@@ -87,6 +89,8 @@ export class PurchaseOrderService {
         buyPriceSupplier: row.buyPriceSupplier,
         sellPriceClient: row.sellPriceClient,
         quantity: row.quantity,
+        sizeMl: row.sizeMl ?? null,
+        batchSize: row.batchSize ?? null,
       });
     }
 
@@ -178,7 +182,9 @@ export class PurchaseOrderService {
         quantity: orderLines.quantity,
         lineTotal: orderLines.lineTotal,
         productName: products.name,
-        buyPriceSupplier: products.buyPriceSupplier,
+        buyPriceSupplier: orderLines.buyPriceSupplier,
+        sizeMl: products.sizeMl,
+        batchSize: products.batchSize,
       })
       .from(purchaseOrders)
       .leftJoin(orders, eq(orders.purchaseOrderId, purchaseOrders.id))
@@ -224,6 +230,8 @@ export class PurchaseOrderService {
         buyPriceSupplier: row.buyPriceSupplier ?? 0,
         quantity: row.quantity ?? 0,
         lineTotal: row.lineTotal,
+        sizeMl: row.sizeMl ?? null,
+        batchSize: row.batchSize ?? null,
       });
     }
 

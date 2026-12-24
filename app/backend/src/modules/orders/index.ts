@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Bindings, getDb } from "../../db/index.js";
 import { OrderService } from "./orders.service.js";
 import { orderCreateSchema, orderStatusUpdateSchema } from "./orders.schema.js";
-import { CLIENT_NOT_FOUND, ORDER_ARE_NOT_AVAILABLE, ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, errorMessage } from "../../utils/error_enum.js";
+import { CLIENT_NOT_FOUND, ORDER_ARE_NOT_AVAILABLE, ORDER_HAS_PURCHASE_ORDER, ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, errorMessage } from "../../utils/error_enum.js";
 import { PurchaseOrderService } from "../purchase_orders/purchase_orders.service.js";
 
 const ordersApp = new Hono<{ Bindings: Bindings }>();
@@ -11,7 +11,12 @@ const ordersApp = new Hono<{ Bindings: Bindings }>();
 ordersApp.get("/", async (c) => {
   const db = getDb(c.env);
   const orderService = new OrderService(db);
-  const orders = await orderService.getOrders();
+  const { status, search, searchByProduct } = c.req.query();
+  const orders = await orderService.getOrders({
+    status: status || undefined,
+    search: search || undefined,
+    searchByProduct: searchByProduct === "true",
+  });
   return c.json({ orders });
 });
 
@@ -97,6 +102,7 @@ ordersApp.delete("/:id", async (c) => {
     return c.json({ order: deleted });
   } catch (error: any) {
     if (error.message === ORDER_NOT_FOUND) return c.json({ message: error.message }, 404);
+    if (error.message === ORDER_HAS_PURCHASE_ORDER) return c.json({ message: errorMessage[ORDER_HAS_PURCHASE_ORDER] }, 409);
     throw error;
   }
 });

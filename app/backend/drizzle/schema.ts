@@ -65,6 +65,7 @@ export const orderLines = sqliteTable("order_lines", {
 	orderId: integer("order_id").notNull().references(() => orders.id),
 	productId: integer("product_id").notNull().references(() => products.id),
 	pricePerUnit: integer("price_per_unit").notNull(),
+	buyPriceSupplier: integer("buy_price_supplier").notNull(),
 	quantity: integer().notNull(),
 	lineTotal: integer("line_total").generatedAlwaysAs(sql`"price_per_unit" * "quantity"`, { mode: "stored" }),
 },

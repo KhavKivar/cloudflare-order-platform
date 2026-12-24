@@ -11,6 +11,8 @@ export const purchaseOrderLineItemSchema = z.object({
   quantity: z.number(),
   lineTotal: z.number(),
   productName: z.string().nullable(),
+  sizeMl: z.number().nullable().optional(),
+  batchSize: z.number().nullable().optional(),
 });
 
 export const purchaseOrderListItemSchema = z.object({
@@ -32,6 +34,8 @@ export const purchaseOrderDetailLineSchema = z.object({
   buyPriceSupplier: z.number(),
   quantity: z.number(),
   lineTotal: z.number().nullable(),
+  sizeMl: z.number().nullable().optional(),
+  batchSize: z.number().nullable().optional(),
 });
 
 export const purchaseOrderDetailOrderSchema = z.object({

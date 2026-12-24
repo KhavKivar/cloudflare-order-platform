@@ -11,6 +11,7 @@ export const PURCHASE_ORDER_NOT_FOUND = "PURCHASE_ORDER_NOT_FOUND";
 export const PURCHASE_ORDER_EXISTS = "PURCHASE_ORDER_EXISTS";
 export const PURCHASE_ORDER_LINE_NOT_FOUND = "PURCHASE_ORDER_LINE_NOT_FOUND";
 export const PURCHASE_ORDER_LINE_EXISTS = "PURCHASE_ORDER_LINE_EXISTS";
+export const ORDER_HAS_PURCHASE_ORDER = "ORDER_HAS_PURCHASE_ORDER";
 
 export const errorMessage = {
   [CLIENT_NOT_FOUND]: "Client not found",
@@ -26,4 +27,5 @@ export const errorMessage = {
   [PURCHASE_ORDER_EXISTS]: "Purchase order already exists",
   [PURCHASE_ORDER_LINE_NOT_FOUND]: "Purchase order line not found",
   [PURCHASE_ORDER_LINE_EXISTS]: "Purchase order line already exists",
+  [ORDER_HAS_PURCHASE_ORDER]: "No se puede eliminar un pedido asociado a una orden de compra",
 };
