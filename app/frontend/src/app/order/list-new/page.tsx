@@ -18,7 +18,6 @@ const PAGE_SIZE = 30;
 const FILTERS: { value: string; label: string; matches: (order: OrderListItem) => boolean }[] = [
   { value: "pending", label: "Pendientes", matches: (order) => order.status === "pending" },
   { value: "buy", label: "Por comprar", matches: isAwaitingPurchase },
-  { value: "delivered", label: "Por cobrar", matches: (order) => order.status === "delivered" },
   { value: "all", label: "Todos", matches: () => true },
   { value: "cancelled", label: "Cancelados", matches: (order) => order.status === "cancelled" },
 ];

@@ -10,8 +10,9 @@ const isStep = (value: string | null): value is FormStep =>
 
 export const formStep = (search: string, isEditing: boolean): FormStep => {
   const step = new URLSearchParams(search).get(STEP_PARAM);
-  if (isStep(step)) return step;
-  return isEditing ? "revisar" : "cliente";
+  // El cliente de un pedido ya creado no se cambia.
+  if (isEditing) return step === "productos" ? "productos" : "revisar";
+  return isStep(step) ? step : "cliente";
 };
 
 const NEW_TITLES: Record<FormStep, string> = {
@@ -20,11 +21,13 @@ const NEW_TITLES: Record<FormStep, string> = {
   revisar: "3. Revisa y guarda",
 };
 
-const EDIT_TITLES: Record<FormStep, string> = {
-  cliente: "Cambia el cliente",
+const EDIT_TITLES: Record<Exclude<FormStep, "cliente">, string> = {
   productos: "Agrega productos",
   revisar: "Editar pedido",
 };
 
 export const formTitle = (search: string, isEditing: boolean) =>
-  (isEditing ? EDIT_TITLES : NEW_TITLES)[formStep(search, isEditing)];
+{
+  const step = formStep(search, isEditing);
+  return isEditing && step !== "cliente" ? EDIT_TITLES[step] : NEW_TITLES[step];
+};

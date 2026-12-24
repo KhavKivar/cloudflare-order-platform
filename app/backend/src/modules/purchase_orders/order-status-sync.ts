@@ -3,7 +3,8 @@ type OrderProgress = (typeof PROGRESS)[number];
 
 const ORDER_STATUS: Record<string, OrderProgress | undefined> = {
   pending: "pending",
-  received: "delivered",
+  // "delivered" no se usa por ahora: al recibir la orden, sus pedidos siguen pendientes.
+  received: "pending",
   paid: "delivered_paid",
 };
 

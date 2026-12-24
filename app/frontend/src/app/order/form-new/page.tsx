@@ -139,7 +139,6 @@ export default function OrderFormNewPage() {
       {step === "cliente" && (
         <ClientStep
           header={
-            !isEditing &&
             !isChangingClient &&
             draft.client && (
               <div className="flex flex-col gap-3 bg-primary/10 p-4">
@@ -217,13 +216,15 @@ export default function OrderFormNewPage() {
                 <p className="text-sm text-muted-foreground">Cliente</p>
                 <p className="text-lg font-black leading-snug break-words">{draft.client?.name}</p>
               </div>
-              <Button
-                variant="ghost"
-                onClick={() => goTo("cliente")}
-                className="h-11 shrink-0 rounded-xl px-3 font-bold text-primary"
-              >
-                Cambiar
-              </Button>
+              {!isEditing && (
+                <Button
+                  variant="ghost"
+                  onClick={() => goTo("cliente")}
+                  className="h-11 shrink-0 rounded-xl px-3 font-bold text-primary"
+                >
+                  Cambiar
+                </Button>
+              )}
             </div>
             <div className="shrink-0 divide-y divide-border/40 rounded-2xl border border-border/60 bg-card shadow-sm">
               {[...draft.items].map(([productId, item]) => (

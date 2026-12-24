@@ -15,7 +15,6 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; className: strin
 
 export const ORDER_STATUSES: OrderStatus[] = [
   "pending",
-  "delivered",
   "delivered_paid",
   "paid",
   "cancelled",

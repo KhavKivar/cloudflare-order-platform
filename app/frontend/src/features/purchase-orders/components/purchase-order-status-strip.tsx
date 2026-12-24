@@ -23,7 +23,7 @@ export function PurchaseOrderStatusStrip({ current, isPending, onSelect }: Props
         onSelect={onSelect}
       />
       <p className="text-sm text-muted-foreground">
-        Al marcar Recibido, los pedidos quedan Entregados; al marcar Pagado, Completados.
+        Al marcar Pagado, sus pedidos quedan Completados.
       </p>
     </div>
   );

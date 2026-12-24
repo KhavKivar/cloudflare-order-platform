@@ -24,7 +24,6 @@ export default function HomeNewPage() {
   }
 
   const awaiting = data.orders.filter(isAwaitingPurchase);
-  const delivered = data.orders.filter((order) => order.status === "delivered");
   const openPurchases = (purchaseOrders?.pages.flatMap((page) => page.orders) ?? []).filter(
     (order) => order.status === "pending",
   );
@@ -75,7 +74,7 @@ export default function HomeNewPage() {
         </div>
       </section>
 
-      {(openPurchases.length > 0 || delivered.length > 0) && (
+      {openPurchases.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="px-1 text-lg font-black">En curso</h2>
           <ListCard>
@@ -88,14 +87,6 @@ export default function HomeNewPage() {
                 onClick={() => navigate(`/purchase-order/${order.purchaseOrderId}`)}
               />
             ))}
-            {delivered.length > 0 && (
-              <ListRow
-                title={countLabel(delivered.length, "pedido por cobrar", "pedidos por cobrar")}
-                detail="Entregados y sin pagar"
-                amount={formatChileanPeso(delivered.reduce((sum, order) => sum + orderTotal(order), 0))}
-                onClick={() => navigate("/order?ver=delivered")}
-              />
-            )}
           </ListCard>
         </section>
       )}
