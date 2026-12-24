@@ -1,13 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { BottomBar } from "@/components/bottom-bar";
-import { CatalogRow } from "@/components/catalog-row";
 import { PageStatus } from "@/components/page-status";
-import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { createOrder } from "@/features/orders/api/create-order";
 import type { OrderDetail } from "@/features/orders/api/get-order";
@@ -24,10 +22,10 @@ import {
   type OrderFormItem,
 } from "@/features/orders/state/use-order-form";
 import { getProducts } from "@/features/products/api/get-products";
+import { ProductCatalog } from "@/features/products/components/product-catalog";
 import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { formatChileanPeso } from "@/utils/format-currency";
-import { matchesSearch } from "@/utils/search";
 
 // La API guarda todas las líneas en una consulta y D1 acepta 100 parámetros (5 por línea).
 const MAX_PRODUCTS = 20;
@@ -52,7 +50,6 @@ export default function OrderFormNewPage() {
   const { isOffline } = useOfflineStatus();
   const storedDraft = useOrderFormStore((state) => state.drafts[draftKey]);
   const { setDraft, clearDraft } = useOrderFormStore.getState();
-  const [search, setSearch] = useState("");
 
   // Una edición a medias no se guarda: mientras tanto el pedido pudo cambiar desde su orden de compra.
   useEffect(() => {
@@ -99,7 +96,6 @@ export default function OrderFormNewPage() {
   const chosen = [...draft.items].filter(([, item]) => item.quantity > 0);
   const total = chosen.reduce((sum, [, item]) => sum + item.quantity * item.pricePerUnit, 0);
   const catalog = productsQuery.data.products;
-  const products = catalog.filter((product) => matchesSearch(search, product.name));
   const productName = (productId: number) =>
     catalog.find((product) => product.id === productId)?.name ??
     orderQuery.data?.lines.find((line) => line.productId === productId)?.productName ??
@@ -127,10 +123,7 @@ export default function OrderFormNewPage() {
   // Sin cliente no hay nada que revisar (por ejemplo, al volver atrás después de guardar).
   const step = draft.client ? formStep(params.toString(), isEditing) : "cliente";
   const isChangingClient = params.get(STEP_PARAM) === "cliente";
-  const goTo = (next: FormStep) => {
-    setSearch("");
-    setParams({ [STEP_PARAM]: next });
-  };
+  const goTo = (next: FormStep) => setParams({ [STEP_PARAM]: next });
   const itemCount = productCount(chosen.length);
 
   return (
@@ -170,32 +163,30 @@ export default function OrderFormNewPage() {
 
       {step === "productos" && (
         <>
-          <div className="shrink-0 border-b border-border/40 px-4 py-3">
-            <SearchInput value={search} placeholder="Buscar producto" onChange={setSearch} />
-          </div>
-          <div className="min-h-0 flex-1 divide-y divide-border/40 overflow-y-auto overscroll-contain">
-            <p className="px-4 py-3 text-sm leading-snug text-muted-foreground">
-              Toca <b className="text-foreground">+</b> en cada producto que pidió{" "}
-              <b className="text-foreground">{draft.client?.name}</b>.
-            </p>
-            {products.length === 0 && (
-              <p className="px-4 py-16 text-center text-muted-foreground">Nada coincide con "{search}"</p>
-            )}
-            {products.map((product) => {
+          <ProductCatalog
+            intro={
+              <>
+                Toca <b className="text-foreground">+</b> en lo que pidió{" "}
+                <b className="text-foreground">{draft.client?.name}</b> y escribe cuántos, o súmale con los
+                botones de arriba.
+              </>
+            }
+            items={catalog.map((product) => {
               const item = draft.items.get(product.id);
-              const pricePerUnit = item?.pricePerUnit ?? product.sellPriceClient;
-              return (
-                <CatalogRow
-                  key={product.id}
-                  name={product.name}
-                  detail={formatChileanPeso(pricePerUnit)}
-                  quantity={item?.quantity}
-                  step={1}
-                  onChange={(quantity) => setItem(product.id, { quantity, pricePerUnit })}
-                />
-              );
+              return {
+                product,
+                detail: formatChileanPeso(item?.pricePerUnit ?? product.sellPriceClient),
+                quantity: item?.quantity,
+                step: 1,
+              };
             })}
-          </div>
+            onChange={(product, quantity) =>
+              setItem(product.id, {
+                quantity,
+                pricePerUnit: draft.items.get(product.id)?.pricePerUnit ?? product.sellPriceClient,
+              })
+            }
+          />
           <BottomBar label={itemCount} total={total}>
             <Button
               disabled={chosen.length === 0}

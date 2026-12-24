@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import { BottomBar } from "@/components/bottom-bar";
-import { CatalogRow } from "@/components/catalog-row";
 import { PageStatus } from "@/components/page-status";
-import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { queryKeys } from "@/features/orders/config/constants";
 import { productCount } from "@/features/orders/lib/order-status";
 import { getProducts } from "@/features/products/api/get-products";
+import { ProductCatalog } from "@/features/products/components/product-catalog";
 import { purchaseOrderFns, purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { SURPLUS_CLIENT_NAME } from "@/features/purchase-orders/lib/order-changes";
 import {
@@ -22,14 +21,12 @@ import {
 import { supplierTotal } from "@/features/purchase-orders/lib/supplier-list";
 import { NO_DRAFTS, useProductDraftsStore } from "@/features/purchase-orders/state/use-product-drafts";
 import { formatChileanPeso } from "@/utils/format-currency";
-import { matchesSearch } from "@/utils/search";
 
 export default function PurchaseOrderSelectProductPage() {
   const navigate = useNavigate();
   const purchaseOrderId = Number(useParams().id);
   const drafts = useProductDraftsStore((state) => state.drafts[purchaseOrderId]) ?? NO_DRAFTS;
   const { setProduct } = useProductDraftsStore.getState();
-  const [search, setSearch] = useState("");
 
   useEffect(
     () => () => useProductDraftsStore.getState().dropEmptyProducts(purchaseOrderId),
@@ -56,7 +53,7 @@ export default function PurchaseOrderSelectProductPage() {
 
   const catalog = productsQuery.data.products;
   const rows = buildProductRows(orderQuery.data.orders, drafts, catalog);
-  const products = catalog.filter((product) => matchesSearch(search, product.name));
+  const rowOf = (id: number) => rows.find(({ productId }) => productId === id);
   const added = rows
     .map((row) => ({ ...row, quantity: addedToSurplus(row) }))
     .filter((row) => row.quantity > 0);
@@ -64,39 +61,34 @@ export default function PurchaseOrderSelectProductPage() {
   return (
     // Solo se desliza la lista: el buscador y el botón quedan fijos aunque se abra el teclado.
     <div className="mx-auto -mb-18 flex h-[calc(100dvh-65px)] max-w-lg flex-col md:h-[calc(100dvh-73px)]">
-      <div className="shrink-0 border-b border-border/40 px-4 py-3">
-        <SearchInput value={search} placeholder="Buscar producto" onChange={setSearch} />
-      </div>
-      <div className="min-h-0 flex-1 divide-y divide-border/40 overflow-y-auto overscroll-contain">
-        <p className="px-4 py-3 text-sm leading-snug text-muted-foreground">
-          Toca <b className="text-foreground">+</b> en lo que quieras comprar de más. Queda en el pedido de{" "}
-          <b className="text-foreground">{SURPLUS_CLIENT_NAME}</b>.
-        </p>
-        {products.length === 0 && (
-          <p className="px-4 py-16 text-center text-muted-foreground">Nada coincide con "{search}"</p>
-        )}
-        {products.map((product) => {
-          const row = rows.find(({ productId }) => productId === product.id);
+      <ProductCatalog
+        intro={
+          <>
+            Toca <b className="text-foreground">+</b> en lo que quieras comprar de más y escribe cuántos, o
+            súmale con los botones de arriba. Queda en el pedido de{" "}
+            <b className="text-foreground">{SURPLUS_CLIENT_NAME}</b>.
+          </>
+        }
+        items={catalog.map((product) => {
+          const row = rowOf(product.id);
           const quantity = row && surplusQuantity(row);
           const price = formatChileanPeso(row?.buyPriceSupplier ?? product.buyPriceSupplier);
-          return (
-            <CatalogRow
-              key={product.id}
-              name={product.name}
-              detail={row?.clients.length ? `${price} · En la orden: ${row.quantity}` : price}
-              quantity={quantity || drafts.has(product.id) ? quantity : undefined}
-              step={quantityStep(product)}
-              onChange={(next) =>
-                setProduct(
-                  purchaseOrderId,
-                  product.id,
-                  row ? withSurplusQuantity(row, next) : { lines: [], extra: next },
-                )
-              }
-            />
-          );
+          return {
+            product,
+            detail: row?.clients.length ? `${price} · En la orden: ${row.quantity}` : price,
+            quantity: quantity || drafts.has(product.id) ? quantity : undefined,
+            step: quantityStep(product),
+          };
         })}
-      </div>
+        onChange={(product, quantity) => {
+          const row = rowOf(product.id);
+          setProduct(
+            purchaseOrderId,
+            product.id,
+            row ? withSurplusQuantity(row, quantity) : { lines: [], extra: quantity },
+          );
+        }}
+      />
       <BottomBar
         label={added.length === 0 ? "Nada agregado" : `Agregas ${productCount(added.length)}`}
         total={supplierTotal(added)}

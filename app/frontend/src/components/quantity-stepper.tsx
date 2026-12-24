@@ -5,13 +5,14 @@ type Props = {
   quantity: number;
   step: number;
   disabled: boolean;
+  autoFocus?: boolean;
   onChange: (quantity: number) => void;
 };
 
 const STEP_BUTTON =
-  "flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground touch-manipulation active:bg-muted disabled:opacity-30";
+  "flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-sm font-black text-foreground touch-manipulation active:bg-muted disabled:opacity-30";
 
-export function QuantityStepper({ label, quantity, step, disabled, onChange }: Props) {
+export function QuantityStepper({ label, quantity, step, disabled, autoFocus, onChange }: Props) {
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       <button
@@ -21,7 +22,7 @@ export function QuantityStepper({ label, quantity, step, disabled, onChange }: P
         onClick={() => onChange(Math.max(0, quantity - step))}
         className={STEP_BUTTON}
       >
-        <Minus className="size-5" />
+        {step > 1 ? `−${step}` : <Minus className="size-5" />}
       </button>
       <input
         type="number"
@@ -30,6 +31,7 @@ export function QuantityStepper({ label, quantity, step, disabled, onChange }: P
         aria-label={`Cantidad de ${label}`}
         placeholder="0"
         disabled={disabled}
+        autoFocus={autoFocus}
         value={quantity || ""}
         onFocus={(event) => event.target.select()}
         onChange={(event) => onChange(Math.max(0, Math.floor(Number(event.target.value))))}
@@ -42,7 +44,7 @@ export function QuantityStepper({ label, quantity, step, disabled, onChange }: P
         onClick={() => onChange(quantity + step)}
         className={STEP_BUTTON}
       >
-        <Plus className="size-5" />
+        {step > 1 ? `+${step}` : <Plus className="size-5" />}
       </button>
     </div>
   );
