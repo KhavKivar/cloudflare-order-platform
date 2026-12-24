@@ -1,4 +1,4 @@
-import { Plus, Undo2 } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import { QuantityStepper } from "@/components/quantity-stepper";
@@ -26,18 +26,18 @@ type Props = {
 };
 
 export function ProductQuantityRow({ row, disabled, onChange, onReset, onPriceChange }: Props) {
-  const [isAddingExtra, setIsAddingExtra] = useState(false);
+  const [isEditingExtra, setIsEditingExtra] = useState(false);
   const { productName, quantity } = row;
   const step = quantityStep({ name: productName, sizeMl: row.sizeMl, batchSize: row.batchSize });
   const ordered = orderedQuantity(row);
   const isNew = row.clients.length === 0;
   const changed = isRowChanged(row);
   const hasSurplusClient = row.clients.some((client) => client.isSurplus);
-  const showsExtra = isNew || row.extra > 0 || isAddingExtra;
+  const showsExtra = isNew || row.extra > 0 || isEditingExtra;
 
   const changeExtra = (extra: number) => {
     // Sigue a la vista aunque pase por 0 al escribir otro número.
-    setIsAddingExtra(true);
+    setIsEditingExtra(true);
     onChange(withSurplusQuantity(row, extra));
   };
 
@@ -113,44 +113,20 @@ export function ProductQuantityRow({ row, disabled, onChange, onReset, onPriceCh
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
-        {changed || isNew ? (
-          <Button
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => {
-              setIsAddingExtra(false);
-              onReset();
-            }}
-            className="h-11 gap-1.5 rounded-xl px-3 text-sm font-bold text-primary touch-manipulation"
-          >
-            <Undo2 className="size-4" />
-            {isNew ? "Quitar" : "Deshacer"}
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            disabled={disabled}
-            onClick={() =>
-              onChange({ lines: row.clients.map(({ lineId }) => ({ lineId, quantity: 0 })), extra: 0 })
-            }
-            className="h-11 rounded-xl px-3 text-sm font-bold text-destructive touch-manipulation"
-          >
-            No llegó nada
-          </Button>
-        )}
-        {!hasSurplusClient && !showsExtra && (
-          <Button
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => changeExtra(step)}
-            className="h-11 gap-1.5 rounded-xl px-3 text-sm font-bold text-primary touch-manipulation"
-          >
-            <Plus className="size-4" />
-            Para Viviana
-          </Button>
-        )}
-      </div>
+      {(changed || isNew) && (
+        <Button
+          variant="ghost"
+          disabled={disabled}
+          onClick={() => {
+            setIsEditingExtra(false);
+            onReset();
+          }}
+          className="h-11 gap-1.5 self-start rounded-xl px-3 text-sm font-bold text-primary touch-manipulation"
+        >
+          <Undo2 className="size-4" />
+          {isNew ? "Quitar" : "Deshacer"}
+        </Button>
+      )}
     </div>
   );
 }
