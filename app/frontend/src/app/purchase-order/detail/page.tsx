@@ -9,6 +9,7 @@ import {
   Pencil,
   Save,
   ShoppingBasket,
+  SlidersHorizontal,
   Store,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -25,6 +26,8 @@ import {
 import { type PurchaseOrderDetail } from "@/features/purchase-orders/api/get-purchase-order";
 import { type PurchaseOrdersResponse } from "@/features/purchase-orders/api/get-purchase-orders";
 import OrderCard from "@/features/orders/components/OrderCard";
+import { AdjustProductsPanel } from "@/features/purchase-orders/components/adjust-products-panel";
+import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 import { updatePurchaseOrder } from "@/features/purchase-orders/api/update-purchase-order";
 import {
   updatePurchaseOrderStatus,
@@ -137,6 +140,8 @@ export default function PurchaseOrderDetailPage() {
   const purchaseOrderId = Number(id);
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
+  const [isAdjusting, setIsAdjusting] = useState(false);
+  const flowVersion = useFlowVersionStore((state) => state.version);
   const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
   const [showStatusStrip, setShowStatusStrip] = useState(false);
   const [purchasePriceOverrides, setPurchasePriceOverrides] = useState<Record<number, string>>({});
@@ -475,7 +480,18 @@ export default function PurchaseOrderDetailPage() {
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                {!isEditing && (
+                {flowVersion === "new" && !isEditing && !isAdjusting && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsAdjusting(true)}
+                    className="h-9 rounded-xl border border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Ajustar
+                  </Button>
+                )}
+                {!isEditing && !isAdjusting && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -548,6 +564,13 @@ export default function PurchaseOrderDetailPage() {
             )}
 
             {/* CONSOLIDATED CARD */}
+            {isAdjusting ? (
+              <AdjustProductsPanel
+                purchaseOrderId={purchaseOrderId}
+                lines={consolidated}
+                onClose={() => setIsAdjusting(false)}
+              />
+            ) : (
             <div className="rounded-2xl border border-border/60 bg-card shadow-sm overflow-hidden">
               <div className="flex items-center gap-2.5 px-5 py-4 border-b border-border/30">
                 <ShoppingBasket className="h-4 w-4 text-amber-400" />
@@ -599,6 +622,7 @@ export default function PurchaseOrderDetailPage() {
                 </span>
               </div>
             </div>
+            )}
 
             {/* INCLUDED ORDERS — view mode */}
             {!isEditing && (

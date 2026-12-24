@@ -13,10 +13,19 @@ import { toast } from "sonner";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
+import {
+  type FlowVersion,
+  useFlowVersionStore,
+} from "@/features/purchase-orders/state/use-flow-version";
 import { dailyRevenueFromOrders } from "@/features/revenue/lib/daily-revenue";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 import { useQuery } from "@tanstack/react-query";
+
+const FLOW_VERSIONS: { value: FlowVersion; label: string }[] = [
+  { value: "old", label: "Versión antigua" },
+  { value: "new", label: "Versión nueva" },
+];
 
 const NAV_ITEMS = [
   {
@@ -69,6 +78,7 @@ const NAV_ITEMS = [
 export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { version, setVersion } = useFlowVersionStore();
 
   useEffect(() => {
     if (
@@ -140,6 +150,24 @@ export default function Home() {
             </div>
           </CardContent>
         </Card>
+
+        {/* FLOW VERSION */}
+        <div className="flex gap-1.5 rounded-xl border border-border bg-card p-1.5">
+          {FLOW_VERSIONS.map((option) => (
+            <button
+              key={option.value}
+              onClick={() => setVersion(option.value)}
+              className={cn(
+                "flex-1 rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition-all border",
+                version === option.value
+                  ? "bg-primary/10 text-primary border-primary/20"
+                  : "border-transparent text-muted-foreground/60 hover:bg-muted/60",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
 
         {/* NAV CARDS */}
         <div className="flex flex-col gap-3">

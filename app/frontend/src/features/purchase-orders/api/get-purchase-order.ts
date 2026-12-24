@@ -8,6 +8,8 @@ export type PurchaseOrderDetailLine = {
   buyPriceSupplier: number;
   quantity: number;
   lineTotal: number | null;
+  sizeMl?: number | null;
+  batchSize?: number | null;
 };
 
 export type PurchaseOrderDetailOrder = {
