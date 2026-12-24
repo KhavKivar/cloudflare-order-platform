@@ -157,10 +157,10 @@ export class PurchaseOrderService {
 
   }
 
-  async updatePurchaseOrderProducts(
+  async planPurchaseOrderProducts(
     purchaseOrderId: number,
     input: PurchaseOrderProductsUpdateInput,
-  ): Promise<PurchaseOrderDetail | null> {
+  ) {
     const found = await this.db
       .select({ version: purchaseOrders.version })
       .from(purchaseOrders)
@@ -211,6 +211,16 @@ export class PurchaseOrderService {
       input.items,
       SURPLUS_CLIENT_ID,
     );
+    return { plan, planOrders, version: found[0].version };
+  }
+
+  async updatePurchaseOrderProducts(
+    purchaseOrderId: number,
+    input: PurchaseOrderProductsUpdateInput,
+  ): Promise<PurchaseOrderDetail | null> {
+    const planned = await this.planPurchaseOrderProducts(purchaseOrderId, input);
+    if (!planned) return null;
+    const { plan, planOrders, version } = planned;
 
     const statements: BatchItem<"sqlite">[] = plan.lineUpdates.map((update) =>
       this.db
@@ -256,7 +266,7 @@ export class PurchaseOrderService {
           .values({
             clientId: SURPLUS_CLIENT_ID,
             purchaseOrderId,
-            version: found[0].version,
+            version,
           })
           .returning({ id: orders.id });
         surplusOrderId = created.id;

@@ -63,6 +63,16 @@ purchaseOrdersApp.patch("/:id/status", zValidator("json", purchaseOrderStatusUpd
   return c.json({ purchaseOrder: result });
 });
 
+purchaseOrdersApp.post("/:id/products/preview", zValidator("json", purchaseOrderProductsUpdateSchema), async (c) => {
+  const id = parseInt(c.req.param("id"));
+  const body = c.req.valid("json");
+  const db = getDb(c.env);
+  const poService = new PurchaseOrderService(db);
+  const planned = await poService.planPurchaseOrderProducts(id, body);
+  if (!planned) return c.json({ message: "Purchase order not found" }, 404);
+  return c.json({ plan: planned.plan });
+});
+
 purchaseOrdersApp.put("/:id/products", zValidator("json", purchaseOrderProductsUpdateSchema), async (c) => {
   const id = parseInt(c.req.param("id"));
   const body = c.req.valid("json");
