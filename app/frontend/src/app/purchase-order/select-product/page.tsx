@@ -32,10 +32,10 @@ export default function PurchaseOrderSelectProductPage() {
   const handleSelect = (product: Product) => {
     useProductDraftsStore
       .getState()
-      .setQuantity(
+      .setProduct(
         purchaseOrderId,
         product.id,
-        is200mlProduct(product.sizeMl, product.name) ? product.batchSize : 1,
+        { quantity: is200mlProduct(product.sizeMl, product.name) ? product.batchSize : 1 },
       );
     toast.success(`${product.name} agregado`);
     navigate(-1);

@@ -1,11 +1,16 @@
 import { create } from "zustand";
 
+import type { LineQuantity } from "@/features/purchase-orders/api/update-purchase-order-products";
+
+export type ProductDraft = { quantity: number; lines?: LineQuantity[] };
+
 // Map y no objeto: conserva el orden en que se agregaron los productos.
-type Draft = ReadonlyMap<number, number>;
+type Draft = ReadonlyMap<number, ProductDraft>;
 
 type ProductDraftsStore = {
   drafts: Record<number, Draft>;
-  setQuantity: (purchaseOrderId: number, productId: number, quantity: number) => void;
+  setProduct: (purchaseOrderId: number, productId: number, product: ProductDraft) => void;
+  resetProduct: (purchaseOrderId: number, productId: number) => void;
   clearDraft: (purchaseOrderId: number) => void;
 };
 
@@ -13,13 +18,19 @@ type ProductDraftsStore = {
 // cambios sin guardar siguen ahí al entrar de nuevo.
 export const useProductDraftsStore = create<ProductDraftsStore>((set) => ({
   drafts: {},
-  setQuantity: (purchaseOrderId, productId, quantity) =>
+  setProduct: (purchaseOrderId, productId, product) =>
     set(({ drafts }) => ({
       drafts: {
         ...drafts,
-        [purchaseOrderId]: new Map(drafts[purchaseOrderId]).set(productId, Math.max(0, quantity)),
+        [purchaseOrderId]: new Map(drafts[purchaseOrderId]).set(productId, product),
       },
     })),
+  resetProduct: (purchaseOrderId, productId) =>
+    set(({ drafts }) => {
+      const draft = new Map(drafts[purchaseOrderId]);
+      draft.delete(productId);
+      return { drafts: { ...drafts, [purchaseOrderId]: draft } };
+    }),
   clearDraft: (purchaseOrderId) =>
     set(({ drafts }) => ({ drafts: { ...drafts, [purchaseOrderId]: new Map() } })),
 }));

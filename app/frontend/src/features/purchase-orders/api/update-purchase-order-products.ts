@@ -6,9 +6,13 @@ import type {
 
 export type ProductQuantity = { productId: number; quantity: number };
 
+export type LineQuantity = { lineId: number; quantity: number };
+
+export type ProductAdjustment = ProductQuantity & { lines?: LineQuantity[] };
+
 export const updatePurchaseOrderProducts = async (payload: {
   id: number;
-  items: ProductQuantity[];
+  items: ProductAdjustment[];
 }): Promise<PurchaseOrderDetail> => {
   const res = await httpClient.put(`/purchase_orders/${payload.id}/products`, {
     items: payload.items,
@@ -18,7 +22,7 @@ export const updatePurchaseOrderProducts = async (payload: {
 };
 
 export type ProductAdjustmentPlan = {
-  lineUpdates: { lineId: number; quantity: number }[];
+  lineUpdates: LineQuantity[];
   lineDeletes: number[];
   cancelOrderIds: number[];
   surplusAdds: ProductQuantity[];
@@ -26,7 +30,7 @@ export type ProductAdjustmentPlan = {
 
 export const previewPurchaseOrderProducts = async (payload: {
   id: number;
-  items: ProductQuantity[];
+  items: ProductAdjustment[];
 }): Promise<ProductAdjustmentPlan> => {
   const res = await httpClient.post(`/purchase_orders/${payload.id}/products/preview`, {
     items: payload.items,

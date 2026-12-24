@@ -19,6 +19,7 @@ import {
 import { ChangesHistory } from "@/features/purchase-orders/components/changes-history";
 import { IncludedOrders } from "@/features/purchase-orders/components/included-orders";
 import {
+  isRowChanged,
   ProductQuantityRow,
   type ProductRow,
 } from "@/features/purchase-orders/components/product-quantity-row";
@@ -26,7 +27,10 @@ import { ReviewChangesDialog } from "@/features/purchase-orders/components/revie
 import { purchaseOrderFns, purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { buildOrderChanges, type OrderChange } from "@/features/purchase-orders/lib/order-changes";
 import { formatCopyLine } from "@/features/purchase-orders/lib/quantity-format";
-import { useProductDraftsStore } from "@/features/purchase-orders/state/use-product-drafts";
+import {
+  useProductDraftsStore,
+  type ProductDraft,
+} from "@/features/purchase-orders/state/use-product-drafts";
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
@@ -37,7 +41,7 @@ const STATUS_OPTIONS: { value: PurchaseOrderStatus; label: string; activeClass: 
   { value: "paid", label: "Pagado", activeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
 ];
 
-const NO_DRAFT: ReadonlyMap<number, number> = new Map();
+const NO_DRAFT: ReadonlyMap<number, ProductDraft> = new Map();
 
 const buildRows = (orders: PurchaseOrderDetail["orders"]): ProductRow[] => {
   const rows = new Map<number, ProductRow>();
@@ -61,8 +65,9 @@ const buildRows = (orders: PurchaseOrderDetail["orders"]): ProductRow[] => {
     row.quantity += line.quantity;
     row.hasMixedPrices ||= line.buyPriceSupplier !== row.buyPriceSupplier;
     row.clients.push({
-      orderId: order.orderId,
+      lineId: line.lineId,
       name: order.localName ?? "Cliente",
+      originalQuantity: line.quantity,
       quantity: line.quantity,
     });
     rows.set(line.productId, row);
@@ -76,7 +81,7 @@ export default function PurchaseOrderDetailNewPage() {
   const queryClient = useQueryClient();
   const { isOffline } = useOfflineStatus();
   const draft = useProductDraftsStore((state) => state.drafts[purchaseOrderId]) ?? NO_DRAFT;
-  const { setQuantity, clearDraft } = useProductDraftsStore.getState();
+  const { setProduct, resetProduct, clearDraft } = useProductDraftsStore.getState();
   const [prices, setPrices] = useState<Record<number, number>>({});
   const [review, setReview] = useState<OrderChange[] | null>(null);
 
@@ -103,14 +108,29 @@ export default function PurchaseOrderDetailNewPage() {
       batchSize: product.batchSize,
       clients: [],
     }));
-  const rows = [...savedRows, ...addedRows].map((row) => ({
-    ...row,
-    quantity: draft.get(row.productId) ?? row.quantity,
-    buyPriceSupplier: prices[row.productId] || row.buyPriceSupplier,
-  }));
+  const rows = [...savedRows, ...addedRows].map((row): ProductRow => {
+    const edited = draft.get(row.productId);
+    return {
+      ...row,
+      quantity: edited?.quantity ?? row.quantity,
+      buyPriceSupplier: prices[row.productId] || row.buyPriceSupplier,
+      clients: row.clients.map((client) => ({
+        ...client,
+        quantity:
+          edited?.quantity === 0
+            ? 0
+            : (edited?.lines?.find((line) => line.lineId === client.lineId)?.quantity ??
+              client.quantity),
+      })),
+    };
+  });
   const items = rows
-    .filter((row) => row.quantity !== row.originalQuantity)
-    .map((row) => ({ productId: row.productId, quantity: row.quantity }));
+    .filter(isRowChanged)
+    .map((row) => ({
+      productId: row.productId,
+      quantity: row.quantity,
+      lines: row.clients.map(({ lineId, quantity }) => ({ lineId, quantity })),
+    }));
   const total = rows.reduce((sum, row) => sum + row.buyPriceSupplier * row.quantity, 0);
 
   const statusMutation = useMutation({
@@ -235,7 +255,8 @@ export default function PurchaseOrderDetailNewPage() {
               key={row.productId}
               row={row}
               disabled={isOffline}
-              onQuantityChange={(quantity) => setQuantity(purchaseOrderId, row.productId, quantity)}
+              onChange={(product) => setProduct(purchaseOrderId, row.productId, product)}
+              onReset={() => resetProduct(purchaseOrderId, row.productId)}
               onPriceChange={(price) => setPrices((prev) => ({ ...prev, [row.productId]: price }))}
             />
           ))}

@@ -76,7 +76,9 @@ export const clientNotice = (change: OrderChange) =>
         ...change.lines.map((line) =>
           line.after === 0
             ? `• ${line.productName}: no llegó`
-            : `• ${line.productName}: quedan ${line.after} de ${line.before}`,
+            : line.after > line.before
+              ? `• ${line.productName}: ahora son ${line.after}`
+              : `• ${line.productName}: quedan ${line.after} de ${line.before}`,
         ),
         "",
         `Nuevo total: ${formatChileanPeso(change.newTotal)}`,
