@@ -6,10 +6,12 @@ import {
   orderLines,
   orders,
   products,
+  purchaseOrderChanges,
   purchaseOrders,
 } from "../../db/schema.js";
 import { PRODUCT_NOT_FOUND } from "../../utils/error_enum.js";
 import type { FlowVersion } from "../../utils/flow-version.js";
+import { orderStatusFor, orderStatusesToSync } from "./order-status-sync.js";
 import {
   type PlanOrder,
   planProductAdjustments,
@@ -119,14 +121,32 @@ export class PurchaseOrderService {
     purchaseOrderId: number,
     input: PurchaseOrderStatusUpdateInput,
   ) {
-    const result = await this.db
+    const [current] = await this.db
+      .select({ status: purchaseOrders.status, version: purchaseOrders.version })
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.id, purchaseOrderId))
+      .all();
+    if (!current) return null;
+
+    const updatePurchaseOrder = this.db
       .update(purchaseOrders)
       .set({ status: input.status })
       .where(eq(purchaseOrders.id, purchaseOrderId))
       .returning();
+    const toSync =
+      current.version === "new" ? orderStatusesToSync(current.status, input.status) : [];
+    if (toSync.length === 0) return (await updatePurchaseOrder)[0];
 
-    if (result.length === 0) return null;
-    return result[0];
+    const [updated] = await this.db.batch([
+      updatePurchaseOrder,
+      this.db
+        .update(orders)
+        .set({ status: orderStatusFor(input.status) })
+        .where(
+          and(eq(orders.purchaseOrderId, purchaseOrderId), inArray(orders.status, toSync)),
+        ),
+    ]);
+    return updated[0];
   }
 
   async updatePurchaseOrder(
@@ -162,7 +182,7 @@ export class PurchaseOrderService {
     input: PurchaseOrderProductsUpdateInput,
   ) {
     const found = await this.db
-      .select({ version: purchaseOrders.version })
+      .select({ version: purchaseOrders.version, status: purchaseOrders.status })
       .from(purchaseOrders)
       .where(eq(purchaseOrders.id, purchaseOrderId))
       .all();
@@ -211,7 +231,7 @@ export class PurchaseOrderService {
       input.items,
       SURPLUS_CLIENT_ID,
     );
-    return { plan, planOrders, version: found[0].version };
+    return { plan, planOrders, ...found[0] };
   }
 
   async updatePurchaseOrderProducts(
@@ -220,7 +240,7 @@ export class PurchaseOrderService {
   ): Promise<PurchaseOrderDetail | null> {
     const planned = await this.planPurchaseOrderProducts(purchaseOrderId, input);
     if (!planned) return null;
-    const { plan, planOrders, version } = planned;
+    const { plan, planOrders, version, status } = planned;
 
     const statements: BatchItem<"sqlite">[] = plan.lineUpdates.map((update) =>
       this.db
@@ -241,6 +261,24 @@ export class PurchaseOrderService {
           .where(inArray(orders.id, plan.cancelOrderIds)),
       );
     }
+
+    const quantityAfter = new Map(
+      plan.lineUpdates.map((update) => [update.lineId, update.quantity]),
+    );
+    for (const lineId of plan.lineDeletes) quantityAfter.set(lineId, 0);
+    const changes = planOrders.flatMap((order) =>
+      order.lines
+        .map((line) => ({
+          purchaseOrderId,
+          orderId: order.orderId,
+          productId: line.productId,
+          quantityBefore: line.quantity,
+          quantityAfter: plan.cancelOrderIds.includes(order.orderId)
+            ? 0
+            : (quantityAfter.get(line.lineId) ?? line.quantity),
+        }))
+        .filter((change) => change.quantityAfter !== change.quantityBefore),
+    );
 
     let createdSurplusOrderId: number | null = null;
     if (plan.surplusAdds.length > 0) {
@@ -267,12 +305,22 @@ export class PurchaseOrderService {
             clientId: SURPLUS_CLIENT_ID,
             purchaseOrderId,
             version,
+            status: orderStatusFor(status),
           })
           .returning({ id: orders.id });
         surplusOrderId = created.id;
         createdSurplusOrderId = created.id;
       }
 
+      for (const add of plan.surplusAdds) {
+        changes.push({
+          purchaseOrderId,
+          orderId: surplusOrderId,
+          productId: add.productId,
+          quantityBefore: 0,
+          quantityAfter: add.quantity,
+        });
+      }
       statements.push(
         this.db.insert(orderLines).values(
           plan.surplusAdds.map((add) => {
@@ -289,6 +337,11 @@ export class PurchaseOrderService {
       );
     }
 
+    // Una fila por sentencia: D1 acepta como máximo 100 parámetros en cada una.
+    for (const change of changes) {
+      statements.push(this.db.insert(purchaseOrderChanges).values(change));
+    }
+
     const [first, ...rest] = statements;
     if (first) {
       try {
@@ -302,6 +355,26 @@ export class PurchaseOrderService {
     }
 
     return this.getPurchaseOrderById(purchaseOrderId);
+  }
+
+  async listPurchaseOrderChanges(purchaseOrderId: number) {
+    return this.db
+      .select({
+        id: purchaseOrderChanges.id,
+        createdAt: purchaseOrderChanges.createdAt,
+        orderId: purchaseOrderChanges.orderId,
+        localName: clients.localName,
+        productName: products.name,
+        quantityBefore: purchaseOrderChanges.quantityBefore,
+        quantityAfter: purchaseOrderChanges.quantityAfter,
+      })
+      .from(purchaseOrderChanges)
+      .innerJoin(orders, eq(purchaseOrderChanges.orderId, orders.id))
+      .innerJoin(clients, eq(orders.clientId, clients.id))
+      .innerJoin(products, eq(purchaseOrderChanges.productId, products.id))
+      .where(eq(purchaseOrderChanges.purchaseOrderId, purchaseOrderId))
+      .orderBy(desc(purchaseOrderChanges.id))
+      .all();
   }
 
   async createPurchaseOrder(input: CreatePurchaseOrderInput, version: FlowVersion) {

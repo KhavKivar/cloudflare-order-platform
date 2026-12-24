@@ -63,6 +63,14 @@ purchaseOrdersApp.patch("/:id/status", zValidator("json", purchaseOrderStatusUpd
   return c.json({ purchaseOrder: result });
 });
 
+purchaseOrdersApp.get("/:id/changes", async (c) => {
+  const id = parseInt(c.req.param("id"));
+  const db = getDb(c.env);
+  const poService = new PurchaseOrderService(db);
+  const changes = await poService.listPurchaseOrderChanges(id);
+  return c.json({ changes });
+});
+
 purchaseOrdersApp.post("/:id/products/preview", zValidator("json", purchaseOrderProductsUpdateSchema), async (c) => {
   const id = parseInt(c.req.param("id"));
   const body = c.req.valid("json");

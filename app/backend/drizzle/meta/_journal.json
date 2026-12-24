@@ -43,6 +43,13 @@
       "when": 1798084800000,
       "tag": "0007_add_flow_version",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798085800000,
+      "tag": "0008_add_purchase_order_changes",
+      "breakpoints": true
     }
   ]
 }
