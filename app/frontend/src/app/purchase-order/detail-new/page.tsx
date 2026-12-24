@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Loader2 } from "lucide-react";
+import { Copy, Loader2, Plus } from "lucide-react";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import {
   updatePurchaseOrderStatus,
   type PurchaseOrderStatus,
 } from "@/features/purchase-orders/api/update-purchase-order-status";
-import { AddProductDialog } from "@/features/purchase-orders/components/add-product-dialog";
 import { ChangesHistory } from "@/features/purchase-orders/components/changes-history";
 import { IncludedOrders } from "@/features/purchase-orders/components/included-orders";
 import {
@@ -26,7 +25,7 @@ import {
 import { ReviewChangesDialog } from "@/features/purchase-orders/components/review-changes-dialog";
 import { purchaseOrderFns, purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { buildOrderChanges, type OrderChange } from "@/features/purchase-orders/lib/order-changes";
-import { formatCopyLine, is200mlProduct } from "@/features/purchase-orders/lib/quantity-format";
+import { formatCopyLine } from "@/features/purchase-orders/lib/quantity-format";
 import { useProductDraftsStore } from "@/features/purchase-orders/state/use-product-drafts";
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
@@ -70,6 +69,7 @@ const buildRows = (orders: PurchaseOrderDetail["orders"]): ProductRow[] => {
 };
 
 export default function PurchaseOrderDetailNewPage() {
+  const navigate = useNavigate();
   const purchaseOrderId = Number(useParams().id);
   const queryClient = useQueryClient();
   const { isOffline } = useOfflineStatus();
@@ -238,19 +238,18 @@ export default function PurchaseOrderDetailNewPage() {
           ))}
         </div>
         <div className="border-t border-border/40 p-4">
-          <AddProductDialog
-            products={products.filter(
-              (product) => !rows.some((row) => row.productId === product.id),
-            )}
+          <Button
+            variant="outline"
             disabled={isOffline}
-            onSelect={(product) =>
-              setQuantity(
-                purchaseOrderId,
-                product.id,
-                is200mlProduct(product.sizeMl, product.name) ? product.batchSize : 1,
-              )
-            }
-          />
+            onClick={() => navigate(`/purchase-order/${purchaseOrderId}/select-product`)}
+            className="h-12 w-full gap-2 rounded-xl border-dashed text-base font-bold"
+          >
+            <Plus className="size-5" />
+            Agregar producto
+          </Button>
+          <p className="mt-2 text-center text-sm text-muted-foreground">
+            Lo que agregues va al pedido de Distribuidora Viviana.
+          </p>
         </div>
       </section>
 

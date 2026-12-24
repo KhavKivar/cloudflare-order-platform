@@ -15,6 +15,7 @@ import OrderListPage from "./order/page";
 import ProductListPage from "./product/page";
 import ProductCreatePage from "./product/new/page";
 import ProductEditPage from "./product/edit/page";
+import PurchaseOrderSelectProductPage from "./purchase-order/select-product/page";
 import PurchaseOrderDetailNewPage from "./purchase-order/detail-new/page";
 import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 import PurchaseOrderDetailPage from "./purchase-order/detail/page";
@@ -83,6 +84,10 @@ function App() {
               element={
                 flowVersion === "new" ? <PurchaseOrderDetailNewPage /> : <PurchaseOrderDetailPage />
               }
+            />
+            <Route
+              path="/purchase-order/:id/select-product"
+              element={<PurchaseOrderSelectProductPage />}
             />
             <Route
               path="/purchase-order/new"

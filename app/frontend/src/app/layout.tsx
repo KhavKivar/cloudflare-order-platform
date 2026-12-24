@@ -70,6 +70,15 @@ export default function Layout() {
     }
     if (
       location.pathname.startsWith("/purchase-order/") &&
+      location.pathname.endsWith("/select-product")
+    ) {
+      return {
+        title: "Catálogo de Productos",
+        showBack: true,
+      };
+    }
+    if (
+      location.pathname.startsWith("/purchase-order/") &&
       !location.pathname.startsWith("/purchase-order/new")
     ) {
       return {
