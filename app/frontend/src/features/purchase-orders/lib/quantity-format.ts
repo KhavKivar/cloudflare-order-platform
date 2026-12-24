@@ -1,6 +1,6 @@
 import { formatChileanPeso } from "@/utils/format-currency";
 
-const is200mlProduct = (sizeMl?: number | null, productName?: string | null): boolean => {
+export const is200mlProduct = (sizeMl?: number | null, productName?: string | null): boolean => {
   if (sizeMl === 200) return true;
   if (productName && /200\s*ml/i.test(productName)) return true;
   return false;

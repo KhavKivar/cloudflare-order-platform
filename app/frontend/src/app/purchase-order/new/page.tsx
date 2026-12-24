@@ -1,3 +1,4 @@
+import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 import { cn } from "@/lib/utils";
 import { Check, ChevronRight } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router";
@@ -5,6 +6,7 @@ import { Outlet, useLocation, useNavigate } from "react-router";
 export default function PurchaseOrderNewLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const flowVersion = useFlowVersionStore((state) => state.version);
   const isSummary = location.pathname.includes("summary");
 
   const steps = [
@@ -26,7 +28,7 @@ export default function PurchaseOrderNewLayout() {
     <div className="min-h-screen bg-background pb-24">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-6 sm:pt-10">
         {/* STEPPER / INDICADOR DE PROGRESO */}
-        <div className="flex items-center justify-center">
+        <div className={cn("flex items-center justify-center", flowVersion === "new" && "hidden")}>
           <nav className="flex items-center gap-4 rounded-2xl border border-border bg-card p-2 backdrop-blur-sm sm:gap-8 sm:p-3 shadow-sm">
             {steps.map((step, index) => (
               <div key={step.id} className="flex items-center">

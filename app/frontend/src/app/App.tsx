@@ -15,6 +15,8 @@ import OrderListPage from "./order/page";
 import ProductListPage from "./product/page";
 import ProductCreatePage from "./product/new/page";
 import ProductEditPage from "./product/edit/page";
+import PurchaseOrderDetailNewPage from "./purchase-order/detail-new/page";
+import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 import PurchaseOrderDetailPage from "./purchase-order/detail/page";
 import PurchaseOrderNewLayout from "./purchase-order/new/page";
 import PurchaseOrderSelectPage from "./purchase-order/new/select/page";
@@ -53,6 +55,7 @@ const persister: Persister = {
 };
 
 function App() {
+  const flowVersion = useFlowVersionStore((state) => state.version);
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
       <Routes>
@@ -77,7 +80,9 @@ function App() {
             <Route path="/purchase-order" element={<PurchaseOrderListPage />} />
             <Route
               path="/purchase-order/:id"
-              element={<PurchaseOrderDetailPage />}
+              element={
+                flowVersion === "new" ? <PurchaseOrderDetailNewPage /> : <PurchaseOrderDetailPage />
+              }
             />
             <Route
               path="/purchase-order/new"
