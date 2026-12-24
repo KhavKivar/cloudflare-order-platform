@@ -1,4 +1,5 @@
-import { desc, eq, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, ne } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { DrizzleD1Database } from "drizzle-orm/d1";
 import {
   clients,
@@ -7,13 +8,22 @@ import {
   products,
   purchaseOrders,
 } from "../../db/schema.js";
+import { PRODUCT_NOT_FOUND } from "../../utils/error_enum.js";
+import {
+  type PlanOrder,
+  planProductAdjustments,
+} from "./plan-product-adjustments.js";
 import {
   CreatePurchaseOrderInput,
   OrderPurchaseListItem,
   PurchaseOrderDetail,
   PurchaseOrderDetailOrder,
+  PurchaseOrderProductsUpdateInput,
   PurchaseOrderStatusUpdateInput,
 } from "./purchase_order.schema.js";
+
+// Distribuidora Viviana: recibe lo que se compra de más en cada orden de compra.
+const SURPLUS_CLIENT_ID = 212;
 
 export class PurchaseOrderService {
   constructor(private readonly db: DrizzleD1Database<any>) {}
@@ -138,6 +148,139 @@ export class PurchaseOrderService {
       throw error;
     }
 
+  }
+
+  async updatePurchaseOrderProducts(
+    purchaseOrderId: number,
+    input: PurchaseOrderProductsUpdateInput,
+  ): Promise<PurchaseOrderDetail | null> {
+    const found = await this.db
+      .select({ id: purchaseOrders.id })
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.id, purchaseOrderId))
+      .all();
+    if (found.length === 0) return null;
+
+    const rows = await this.db
+      .select({
+        orderId: orders.id,
+        clientId: orders.clientId,
+        createdAt: orders.createdAt,
+        lineId: orderLines.id,
+        productId: orderLines.productId,
+        quantity: orderLines.quantity,
+      })
+      .from(orders)
+      .innerJoin(orderLines, eq(orderLines.orderId, orders.id))
+      .where(
+        and(
+          eq(orders.purchaseOrderId, purchaseOrderId),
+          ne(orders.status, "cancelled"),
+        ),
+      )
+      .all();
+
+    const ordersMap = new Map<number, PlanOrder>();
+    for (const row of rows) {
+      let order = ordersMap.get(row.orderId);
+      if (!order) {
+        order = {
+          orderId: row.orderId,
+          clientId: row.clientId,
+          createdAt: row.createdAt,
+          lines: [],
+        };
+        ordersMap.set(row.orderId, order);
+      }
+      order.lines.push({
+        lineId: row.lineId,
+        productId: row.productId,
+        quantity: row.quantity,
+      });
+    }
+    const planOrders = Array.from(ordersMap.values());
+    const plan = planProductAdjustments(
+      planOrders,
+      input.items,
+      SURPLUS_CLIENT_ID,
+    );
+
+    const statements: BatchItem<"sqlite">[] = plan.lineUpdates.map((update) =>
+      this.db
+        .update(orderLines)
+        .set({ quantity: update.quantity })
+        .where(eq(orderLines.id, update.lineId)),
+    );
+    if (plan.lineDeletes.length > 0) {
+      statements.push(
+        this.db.delete(orderLines).where(inArray(orderLines.id, plan.lineDeletes)),
+      );
+    }
+    if (plan.cancelOrderIds.length > 0) {
+      statements.push(
+        this.db
+          .update(orders)
+          .set({ status: "cancelled", purchaseOrderId: null })
+          .where(inArray(orders.id, plan.cancelOrderIds)),
+      );
+    }
+
+    let createdSurplusOrderId: number | null = null;
+    if (plan.surplusAdds.length > 0) {
+      const addedIds = plan.surplusAdds.map((add) => add.productId);
+      const prices = await this.db
+        .select({
+          id: products.id,
+          sellPriceClient: products.sellPriceClient,
+          buyPriceSupplier: products.buyPriceSupplier,
+        })
+        .from(products)
+        .where(inArray(products.id, addedIds))
+        .all();
+      if (prices.length !== addedIds.length) throw new Error(PRODUCT_NOT_FOUND);
+      const priceById = new Map(prices.map((price) => [price.id, price]));
+
+      let surplusOrderId = planOrders.find(
+        (order) => order.clientId === SURPLUS_CLIENT_ID,
+      )?.orderId;
+      if (surplusOrderId === undefined) {
+        const [created] = await this.db
+          .insert(orders)
+          .values({ clientId: SURPLUS_CLIENT_ID, purchaseOrderId })
+          .returning({ id: orders.id });
+        surplusOrderId = created.id;
+        createdSurplusOrderId = created.id;
+      }
+
+      statements.push(
+        this.db.insert(orderLines).values(
+          plan.surplusAdds.map((add) => {
+            const price = priceById.get(add.productId)!;
+            return {
+              orderId: surplusOrderId,
+              productId: add.productId,
+              pricePerUnit: price.sellPriceClient,
+              buyPriceSupplier: price.buyPriceSupplier,
+              quantity: add.quantity,
+            };
+          }),
+        ),
+      );
+    }
+
+    const [first, ...rest] = statements;
+    if (first) {
+      try {
+        await this.db.batch([first, ...rest]);
+      } catch (error) {
+        if (createdSurplusOrderId !== null) {
+          await this.db.delete(orders).where(eq(orders.id, createdSurplusOrderId));
+        }
+        throw error;
+      }
+    }
+
+    return this.getPurchaseOrderById(purchaseOrderId);
   }
 
   async createPurchaseOrder(input: CreatePurchaseOrderInput) {

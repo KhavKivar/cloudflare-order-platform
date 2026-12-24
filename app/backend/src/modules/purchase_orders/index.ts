@@ -2,7 +2,12 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { Bindings, getDb } from "../../db/index.js";
 import { PurchaseOrderService } from "./purchase_orders.service.js";
-import { purchaseOrderCreateSchema, purchaseOrderStatusUpdateSchema } from "./purchase_order.schema.js";
+import {
+  purchaseOrderCreateSchema,
+  purchaseOrderProductsUpdateSchema,
+  purchaseOrderStatusUpdateSchema,
+} from "./purchase_order.schema.js";
+import { PRODUCT_NOT_FOUND } from "../../utils/error_enum.js";
 
 const purchaseOrdersApp = new Hono<{ Bindings: Bindings }>();
 
@@ -51,6 +56,21 @@ purchaseOrdersApp.patch("/:id/status", zValidator("json", purchaseOrderStatusUpd
   const result = await poService.updatePurchaseOrderStatus(id, body);
   if (!result) return c.json({ message: "Purchase order not found" }, 404);
   return c.json({ purchaseOrder: result });
+});
+
+purchaseOrdersApp.put("/:id/products", zValidator("json", purchaseOrderProductsUpdateSchema), async (c) => {
+  const id = parseInt(c.req.param("id"));
+  const body = c.req.valid("json");
+  const db = getDb(c.env);
+  const poService = new PurchaseOrderService(db);
+  try {
+    const detail = await poService.updatePurchaseOrderProducts(id, body);
+    if (!detail) return c.json({ message: "Purchase order not found" }, 404);
+    return c.json({ purchaseOrder: detail });
+  } catch (error: any) {
+    if (error.message === PRODUCT_NOT_FOUND) return c.json({ message: error.message }, 404);
+    throw error;
+  }
 });
 
 purchaseOrdersApp.delete("/:id", async (c) => {
