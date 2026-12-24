@@ -42,6 +42,7 @@ export const purchaseOrders = sqliteTable("purchase_orders", {
 	id: integer().primaryKey({ autoIncrement: true }),
 	status: text().default("pending").notNull(),
 	createdAt: numeric("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
+	version: text({ enum: ["old", "new"] }).default("old").notNull(),
 },
 (table) => [
 	check("purchase_orders_check_1", sql`"status" IN ('pending', 'received', 'paid', 'cancelled'`),
@@ -54,6 +55,7 @@ export const orders = sqliteTable("orders", {
 	purchaseOrderId: integer("purchase_order_id").references(() => purchaseOrders.id, { onDelete: "set null" } ),
 	status: text().default("pending").notNull(),
 	createdAt: numeric("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
+	version: text({ enum: ["old", "new"] }).default("old").notNull(),
 },
 (table) => [
 	check("purchase_orders_check_1", sql`"status" IN ('pending', 'received', 'paid', 'cancelled'`),

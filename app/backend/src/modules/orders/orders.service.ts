@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
+import { type SQL, and, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 import { DrizzleD1Database } from "drizzle-orm/d1";
 import { clients, orderLines, orders, products } from "../../db/schema.js";
 import {
@@ -7,6 +7,7 @@ import {
   ORDER_NOT_FOUND,
   PRODUCT_NOT_FOUND,
 } from "../../utils/error_enum.js";
+import type { FlowVersion } from "../../utils/flow-version.js";
 import { ClientService } from "../clients/clients.service.js";
 import {
   CreateOrderInput,
@@ -28,6 +29,7 @@ function buildSupplierPriceMap(
 }
 
 export type GetOrdersParams = {
+  version: FlowVersion;
   status?: string;
   search?: string;
   searchByProduct?: boolean;
@@ -56,12 +58,12 @@ export class OrderService {
     return buildSupplierPriceMap(uniqueProductIds, productRows);
   }
 
-  async getOrders(params?: GetOrdersParams): Promise<OrderListItem[]> {
-    const conditions = [];
-    if (params?.status && params.status !== "all") {
+  async getOrders(params: GetOrdersParams): Promise<OrderListItem[]> {
+    const conditions: (SQL | undefined)[] = [eq(orders.version, params.version)];
+    if (params.status && params.status !== "all") {
       conditions.push(eq(orders.status, params.status as any));
     }
-    if (params?.search?.trim()) {
+    if (params.search?.trim()) {
       const term = `%${params.search.trim()}%`;
       if (params.searchByProduct) {
         const matchingOrderIds = await this.db
@@ -109,7 +111,7 @@ export class OrderService {
       .innerJoin(clients, eq(orders.clientId, clients.id))
       .innerJoin(orderLines, eq(orderLines.orderId, orders.id))
       .leftJoin(products, eq(orderLines.productId, products.id))
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .where(and(...conditions))
       .all();
 
     const ordersMap = new Map<number, OrderListItem>();
@@ -142,7 +144,7 @@ export class OrderService {
     return Array.from(ordersMap.values());
   }
 
-  async createOrder(input: CreateOrderInput) {
+  async createOrder(input: CreateOrderInput, version: FlowVersion) {
     const client = await this.clientService.getClientById(input.clientId);
     if (!client) throw new Error(CLIENT_NOT_FOUND);
 
@@ -153,7 +155,7 @@ export class OrderService {
     try {
       const orderResults = await this.db
         .insert(orders)
-        .values({ clientId: input.clientId })
+        .values({ clientId: input.clientId, version })
         .returning();
 
       const createdOrder = orderResults[0];
@@ -236,7 +238,10 @@ export class OrderService {
     return order;
   }
 
-  async getOrdersByClientId(clientId: number): Promise<OrderListItem[]> {
+  async getOrdersByClientId(
+    clientId: number,
+    version: FlowVersion,
+  ): Promise<OrderListItem[]> {
     const rows = await this.db
       .select({
         createdAt: orders.createdAt,
@@ -259,7 +264,7 @@ export class OrderService {
       .innerJoin(clients, eq(orders.clientId, clients.id))
       .innerJoin(orderLines, eq(orderLines.orderId, orders.id))
       .leftJoin(products, eq(orderLines.productId, products.id))
-      .where(eq(orders.clientId, clientId))
+      .where(and(eq(orders.clientId, clientId), eq(orders.version, version)))
       .all();
 
     const ordersMap = new Map<number, OrderListItem>();
@@ -292,7 +297,10 @@ export class OrderService {
     return Array.from(ordersMap.values());
   }
 
-  async getAvailableOrdersForPurchaseOrder(purchaseOrderId: number): Promise<OrderListItem[]> {
+  async getAvailableOrdersForPurchaseOrder(
+    purchaseOrderId: number,
+    version: FlowVersion,
+  ): Promise<OrderListItem[]> {
     const rows = await this.db
       .select({
         createdAt: orders.createdAt,
@@ -318,6 +326,7 @@ export class OrderService {
       .where(
         and(
           or(isNull(orders.purchaseOrderId), eq(orders.purchaseOrderId, purchaseOrderId)),
+          eq(orders.version, version),
           ne(orders.status, "cancelled"),
           ne(orders.status, "paid"),
         ),

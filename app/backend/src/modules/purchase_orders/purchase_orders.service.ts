@@ -9,6 +9,7 @@ import {
   purchaseOrders,
 } from "../../db/schema.js";
 import { PRODUCT_NOT_FOUND } from "../../utils/error_enum.js";
+import type { FlowVersion } from "../../utils/flow-version.js";
 import {
   type PlanOrder,
   planProductAdjustments,
@@ -28,16 +29,22 @@ const SURPLUS_CLIENT_ID = 212;
 export class PurchaseOrderService {
   constructor(private readonly db: DrizzleD1Database<any>) {}
 
-  async listPurchaseOrders(params?: {
+  async listPurchaseOrders(params: {
+    version: FlowVersion;
     limit?: number;
     cursor?: number;
   }): Promise<{ orders: OrderPurchaseListItem[]; nextCursor: number | null }> {
-    const limit = params?.limit ?? 15;
+    const limit = params.limit ?? 15;
 
     const pageIds = await this.db
       .select({ id: purchaseOrders.id })
       .from(purchaseOrders)
-      .where(params?.cursor ? lt(purchaseOrders.id, params.cursor) : undefined)
+      .where(
+        and(
+          eq(purchaseOrders.version, params.version),
+          params.cursor ? lt(purchaseOrders.id, params.cursor) : undefined,
+        ),
+      )
       .orderBy(desc(purchaseOrders.id))
       .limit(limit)
       .all();
@@ -155,7 +162,7 @@ export class PurchaseOrderService {
     input: PurchaseOrderProductsUpdateInput,
   ): Promise<PurchaseOrderDetail | null> {
     const found = await this.db
-      .select({ id: purchaseOrders.id })
+      .select({ version: purchaseOrders.version })
       .from(purchaseOrders)
       .where(eq(purchaseOrders.id, purchaseOrderId))
       .all();
@@ -246,7 +253,11 @@ export class PurchaseOrderService {
       if (surplusOrderId === undefined) {
         const [created] = await this.db
           .insert(orders)
-          .values({ clientId: SURPLUS_CLIENT_ID, purchaseOrderId })
+          .values({
+            clientId: SURPLUS_CLIENT_ID,
+            purchaseOrderId,
+            version: found[0].version,
+          })
           .returning({ id: orders.id });
         surplusOrderId = created.id;
         createdSurplusOrderId = created.id;
@@ -283,10 +294,10 @@ export class PurchaseOrderService {
     return this.getPurchaseOrderById(purchaseOrderId);
   }
 
-  async createPurchaseOrder(input: CreatePurchaseOrderInput) {
+  async createPurchaseOrder(input: CreatePurchaseOrderInput, version: FlowVersion) {
     const results = await this.db
       .insert(purchaseOrders)
-      .values({})
+      .values({ version })
       .returning();
     const createdPurchaseOrder = results[0];
 

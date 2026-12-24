@@ -8,14 +8,16 @@ import {
   purchaseOrderStatusUpdateSchema,
 } from "./purchase_order.schema.js";
 import { PRODUCT_NOT_FOUND } from "../../utils/error_enum.js";
+import { flowVersionOf } from "../../utils/flow-version.js";
 
 const purchaseOrdersApp = new Hono<{ Bindings: Bindings }>();
 
 purchaseOrdersApp.get("/", async (c) => {
   const db = getDb(c.env);
   const purchaseOrderService = new PurchaseOrderService(db);
-  const { limit, cursor } = c.req.query();
+  const { limit, cursor, version } = c.req.query();
   const result = await purchaseOrderService.listPurchaseOrders({
+    version: flowVersionOf(version),
     limit: limit ? parseInt(limit) : undefined,
     cursor: cursor ? parseInt(cursor) : undefined,
   });
@@ -35,7 +37,10 @@ purchaseOrdersApp.post("/", zValidator("json", purchaseOrderCreateSchema), async
   const body = c.req.valid("json");
   const db = getDb(c.env);
   const poService = new PurchaseOrderService(db);
-  const result = await poService.createPurchaseOrder(body);
+  const result = await poService.createPurchaseOrder(
+    body,
+    flowVersionOf(c.req.query("version")),
+  );
   return c.json(result, 201);
 });
 
