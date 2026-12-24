@@ -1,4 +1,4 @@
-import { ClipboardList, Copy, Pencil } from "lucide-react";
+import { Copy, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -46,15 +46,6 @@ export function OrderListCard({ order }: { order: OrderListItem }) {
           actions={[
             { label: "Copiar", icon: Copy, onClick: () => copyOrder(order) },
             { label: "Editar", icon: Pencil, onClick: () => navigate(`/order/${order.orderId}/edit`) },
-            ...(order.purchaseOrderId
-              ? [
-                  {
-                    label: `Orden #${order.purchaseOrderId}`,
-                    icon: ClipboardList,
-                    onClick: () => navigate(`/purchase-order/${order.purchaseOrderId}`),
-                  },
-                ]
-              : []),
           ]}
         >
           {!order.purchaseOrderId && <DeleteOrderButton orderId={order.orderId} label="Eliminar" inCard />}
