@@ -11,8 +11,11 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 
+import { cleanSelectedPurchaseOrder } from "@/app/purchaseOrderSlice";
 import { Card, CardContent } from "@/components/ui/card";
+import { useAppDispatch } from "@/hooks/redux.hooks";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
+import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import {
   type FlowVersion,
   useFlowVersionStore,
@@ -20,7 +23,7 @@ import {
 import { dailyRevenueFromOrders } from "@/features/revenue/lib/daily-revenue";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const FLOW_VERSIONS: { value: FlowVersion; label: string }[] = [
   { value: "old", label: "Versión antigua" },
@@ -78,7 +81,25 @@ const NAV_ITEMS = [
 export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
   const { version, setVersion } = useFlowVersionStore();
+
+  // Pedidos y órdenes de compra son distintos en cada versión: lo guardado en
+  // caché de la otra versión se descarta y se vuelve a pedir.
+  const switchVersion = (next: FlowVersion) => {
+    if (next === version) return;
+    setVersion(next);
+    dispatch(cleanSelectedPurchaseOrder());
+    for (const queryKey of [
+      queryKeys.orders,
+      ["orders-available"],
+      purchaseOrderKeys.all,
+      ["purchase-order"],
+    ]) {
+      queryClient.resetQueries({ queryKey });
+    }
+  };
 
   useEffect(() => {
     if (
@@ -156,7 +177,7 @@ export default function Home() {
           {FLOW_VERSIONS.map((option) => (
             <button
               key={option.value}
-              onClick={() => setVersion(option.value)}
+              onClick={() => switchVersion(option.value)}
               className={cn(
                 "flex-1 rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition-all border",
                 version === option.value
