@@ -9,21 +9,24 @@ export type PlanOrder = {
 
 export type ProductTarget = { productId: number; quantity: number };
 
+export type LineQuantity = { lineId: number; quantity: number };
+
 export type ProductAdjustmentPlan = {
-  lineUpdates: { lineId: number; quantity: number }[];
+  lineUpdates: LineQuantity[];
   lineDeletes: number[];
   cancelOrderIds: number[];
   surplusAdds: ProductTarget[];
 };
 
-// Lleva el total de cada producto de la orden de compra a `targets`.
+// Lleva el total de cada producto de la orden de compra a `targets`, partiendo
+// de lo que se eligió para cada cliente en `lines` (si no, de lo que pidió).
 // Lo que sobra va al pedido de `surplusClientId` (la distribuidora); lo que
 // falta se quita primero de ese pedido y después de los pedidos más nuevos.
 // Un pedido que se queda sin productos se cancela con sus líneas intactas, para
 // que conserve lo que el cliente pidió.
 export function planProductAdjustments(
   orders: PlanOrder[],
-  targets: ProductTarget[],
+  targets: (ProductTarget & { lines?: LineQuantity[] })[],
   surplusClientId: number,
 ): ProductAdjustmentPlan {
   const newQuantity = new Map<number, number>();
@@ -45,7 +48,14 @@ export function planProductAdjustments(
     const lines = removalOrder.flatMap((order) =>
       order.lines.filter((line) => line.productId === target.productId),
     );
-    const current = lines.reduce((sum, line) => sum + line.quantity, 0);
+    for (const line of lines) {
+      const chosen = target.lines?.find(({ lineId }) => lineId === line.lineId);
+      if (chosen) newQuantity.set(line.lineId, chosen.quantity);
+    }
+    const current = lines.reduce(
+      (sum, line) => sum + newQuantity.get(line.lineId)!,
+      0,
+    );
     let missing = current - target.quantity;
 
     if (missing < 0) {
@@ -53,7 +63,10 @@ export function planProductAdjustments(
         (line) => line.productId === target.productId,
       );
       if (surplusLine) {
-        newQuantity.set(surplusLine.lineId, surplusLine.quantity - missing);
+        newQuantity.set(
+          surplusLine.lineId,
+          newQuantity.get(surplusLine.lineId)! - missing,
+        );
       } else {
         surplusAdds.push({ productId: target.productId, quantity: -missing });
       }
@@ -62,8 +75,9 @@ export function planProductAdjustments(
 
     for (const line of lines) {
       if (missing === 0) break;
-      const taken = Math.min(line.quantity, missing);
-      newQuantity.set(line.lineId, line.quantity - taken);
+      const quantity = newQuantity.get(line.lineId)!;
+      const taken = Math.min(quantity, missing);
+      newQuantity.set(line.lineId, quantity - taken);
       missing -= taken;
     }
   }

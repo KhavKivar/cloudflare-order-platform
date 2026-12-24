@@ -67,6 +67,14 @@ export const purchaseOrderProductsUpdateSchema = z.object({
       z.object({
         productId: z.number().int().positive(),
         quantity: z.number().int().min(0),
+        lines: z
+          .array(
+            z.object({
+              lineId: z.number().int().positive(),
+              quantity: z.number().int().min(0),
+            }),
+          )
+          .optional(),
       }),
     )
     .min(1)
