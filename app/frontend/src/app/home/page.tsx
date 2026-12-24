@@ -11,24 +11,13 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 
-import { cleanSelectedPurchaseOrder } from "@/app/purchaseOrderSlice";
 import { Card, CardContent } from "@/components/ui/card";
-import { useAppDispatch } from "@/hooks/redux.hooks";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
-import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
-import {
-  type FlowVersion,
-  useFlowVersionStore,
-} from "@/features/purchase-orders/state/use-flow-version";
+import { VersionSwitcher } from "@/features/purchase-orders/components/version-switcher";
 import { dailyRevenueFromOrders } from "@/features/revenue/lib/daily-revenue";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-
-const FLOW_VERSIONS: { value: FlowVersion; label: string }[] = [
-  { value: "old", label: "Versión antigua" },
-  { value: "new", label: "Versión nueva" },
-];
+import { useQuery } from "@tanstack/react-query";
 
 const NAV_ITEMS = [
   {
@@ -81,25 +70,6 @@ const NAV_ITEMS = [
 export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
-  const queryClient = useQueryClient();
-  const dispatch = useAppDispatch();
-  const { version, setVersion } = useFlowVersionStore();
-
-  // Pedidos y órdenes de compra son distintos en cada versión: lo guardado en
-  // caché de la otra versión se descarta y se vuelve a pedir.
-  const switchVersion = (next: FlowVersion) => {
-    if (next === version) return;
-    setVersion(next);
-    dispatch(cleanSelectedPurchaseOrder());
-    for (const queryKey of [
-      queryKeys.orders,
-      ["orders-available"],
-      purchaseOrderKeys.all,
-      ["purchase-order"],
-    ]) {
-      queryClient.resetQueries({ queryKey });
-    }
-  };
 
   useEffect(() => {
     if (
@@ -172,24 +142,6 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        {/* FLOW VERSION */}
-        <div className="flex gap-1.5 rounded-xl border border-border bg-card p-1.5">
-          {FLOW_VERSIONS.map((option) => (
-            <button
-              key={option.value}
-              onClick={() => switchVersion(option.value)}
-              className={cn(
-                "flex-1 rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition-all border",
-                version === option.value
-                  ? "bg-primary/10 text-primary border-primary/20"
-                  : "border-transparent text-muted-foreground/60 hover:bg-muted/60",
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-
         {/* NAV CARDS */}
         <div className="flex flex-col gap-3">
           {NAV_ITEMS.map((item) => (
@@ -210,6 +162,8 @@ export default function Home() {
           ))}
 
         </div>
+
+        <VersionSwitcher />
 
       </div>
     </div>
