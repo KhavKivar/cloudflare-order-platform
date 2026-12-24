@@ -60,7 +60,7 @@ export default function PurchaseOrderSelectProductPage() {
 
   return (
     // Solo se desliza la lista: el buscador y el botón quedan fijos aunque se abra el teclado.
-    <div className="mx-auto -mb-18 flex h-[calc(100dvh-65px)] max-w-lg flex-col md:h-[calc(100dvh-73px)]">
+    <div className="group/form mx-auto -mb-18 flex h-[calc(100dvh-65px)] max-w-lg flex-col md:h-[calc(100dvh-73px)]">
       <ProductCatalog
         intro={
           <>
@@ -71,12 +71,11 @@ export default function PurchaseOrderSelectProductPage() {
         }
         items={catalog.map((product) => {
           const row = rowOf(product.id);
-          const quantity = row && surplusQuantity(row);
           const price = formatChileanPeso(row?.buyPriceSupplier ?? product.buyPriceSupplier);
           return {
             product,
             detail: row?.clients.length ? `${price} · En la orden: ${row.quantity}` : price,
-            quantity: quantity || drafts.has(product.id) ? quantity : undefined,
+            quantity: row && surplusQuantity(row),
             step: quantityStep(product),
           };
         })}

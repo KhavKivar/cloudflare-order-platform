@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Loader2, Plus } from "lucide-react";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { StatusToggle } from "@/components/status-picker";
@@ -12,9 +12,8 @@ import {
   previewPurchaseOrderProducts,
   updatePurchaseOrderProducts,
 } from "@/features/purchase-orders/api/update-purchase-order-products";
-import { ChangesHistory } from "@/features/purchase-orders/components/changes-history";
-import { DeletePurchaseOrderButton } from "@/features/purchase-orders/components/delete-purchase-order-button";
 import { IncludedOrders } from "@/features/purchase-orders/components/included-orders";
+import { MoreOptions } from "@/features/purchase-orders/components/more-options";
 import { ProductQuantityRow } from "@/features/purchase-orders/components/product-quantity-row";
 import { PurchaseOrderStatusStrip } from "@/features/purchase-orders/components/purchase-order-status-strip";
 import { ReviewChangesDialog } from "@/features/purchase-orders/components/review-changes-dialog";
@@ -26,7 +25,13 @@ import { copySupplierList, supplierTotal } from "@/features/purchase-orders/lib/
 import { NO_DRAFTS, useProductDraftsStore } from "@/features/purchase-orders/state/use-product-drafts";
 import { usePurchaseOrderStatus } from "@/features/purchase-orders/state/use-purchase-order-status";
 import { useOfflineStatus } from "@/hooks/use-offline";
+import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
+
+const TABS = [
+  { value: "productos", label: "Productos" },
+  { value: "pedidos", label: "Pedidos" },
+];
 
 export default function PurchaseOrderDetailNewPage() {
   const navigate = useNavigate();
@@ -36,6 +41,8 @@ export default function PurchaseOrderDetailNewPage() {
   const drafts = useProductDraftsStore((state) => state.drafts[purchaseOrderId]) ?? NO_DRAFTS;
   const { setProduct, resetProduct, clearDraft } = useProductDraftsStore.getState();
   const [prices, setPrices] = useState<Record<number, number>>({});
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("ver") === "pedidos" ? "pedidos" : "productos";
   const [isPicking, setIsPicking] = useState(false);
   const [review, setReview] = useState<OrderChange[] | null>(null);
 
@@ -122,12 +129,18 @@ export default function PurchaseOrderDetailNewPage() {
               })}
             </p>
           </div>
-          <StatusToggle
-            status={PURCHASE_ORDER_STATUS[purchaseOrder.status]}
-            isOpen={isPicking}
-            isUpdating={statusMutation.isPending}
-            onToggle={() => setIsPicking(!isPicking)}
-          />
+          <div className="flex items-center gap-2">
+            <StatusToggle
+              status={PURCHASE_ORDER_STATUS[purchaseOrder.status]}
+              isOpen={isPicking}
+              isUpdating={statusMutation.isPending}
+              onToggle={() => setIsPicking(!isPicking)}
+            />
+            <MoreOptions
+              purchaseOrderId={purchaseOrderId}
+              onDeleted={() => navigate("/purchase-order", { replace: true })}
+            />
+          </div>
         </div>
         {isPicking && (
           <PurchaseOrderStatusStrip
@@ -138,60 +151,73 @@ export default function PurchaseOrderDetailNewPage() {
         )}
       </header>
 
-      <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
-        <div className="border-b border-border/40 px-4 py-3">
-          <h2 className="text-lg font-black">Productos ({rows.length})</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            ¿Llegó menos? Baja la cantidad del cliente que se queda sin el producto.
-          </p>
-        </div>
-        <div className="divide-y divide-border/40">
-          {rows.length === 0 && (
-            <p className="py-10 text-center text-sm text-muted-foreground">Sin productos</p>
-          )}
-          {rows.map((row) => (
-            <ProductQuantityRow
-              key={row.productId}
-              row={row}
-              disabled={isOffline}
-              onChange={(product) => setProduct(purchaseOrderId, row.productId, product)}
-              onReset={() => resetProduct(purchaseOrderId, row.productId)}
-              onPriceChange={(price) => setPrices((prev) => ({ ...prev, [row.productId]: price }))}
-            />
-          ))}
-        </div>
-        <div className="border-t border-border/40 p-4">
-          <Button
-            variant="outline"
-            disabled={isOffline}
-            onClick={() => navigate(`/purchase-order/${purchaseOrderId}/select-product`)}
-            className="h-12 w-full gap-2 rounded-xl border-dashed text-base font-bold"
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl border border-border/60 bg-card p-1">
+        {TABS.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setParams(value === "productos" ? {} : { ver: value }, { replace: true })}
+            className={cn(
+              "h-11 rounded-xl text-base font-bold touch-manipulation",
+              tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+            )}
           >
-            <Plus className="size-5" />
-            Agregar productos
-          </Button>
-        </div>
-      </section>
+            {label} ({value === "productos" ? rows.length : purchaseOrder.orders.length})
+          </button>
+        ))}
+      </div>
 
-      <IncludedOrders
-        purchaseOrderId={purchaseOrderId}
-        orders={purchaseOrder.orders}
-        quantities={quantities}
-        disabled={isOffline || items.length > 0}
-      />
-      {items.length > 0 && (
-        <p className="px-1 text-sm text-muted-foreground">
-          Guarda o descarta los cambios de productos para agregar o sacar pedidos.
-        </p>
+      {tab === "productos" ? (
+        <>
+          <p className="px-1 text-sm text-muted-foreground">
+            ¿Llegó menos? Toca el producto y baja la cantidad del cliente que se queda sin él.
+          </p>
+          <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+            <div className="divide-y divide-border/40">
+              {rows.length === 0 && (
+                <p className="py-10 text-center text-sm text-muted-foreground">Sin productos</p>
+              )}
+              {rows.map((row) => (
+                <ProductQuantityRow
+                  key={row.productId}
+                  row={row}
+                  disabled={isOffline}
+                  onChange={(product) => setProduct(purchaseOrderId, row.productId, product)}
+                  onReset={() => resetProduct(purchaseOrderId, row.productId)}
+                  onPriceChange={(price) => setPrices((prev) => ({ ...prev, [row.productId]: price }))}
+                />
+              ))}
+            </div>
+            <div className="border-t border-border/40 p-4">
+              <Button
+                variant="outline"
+                disabled={isOffline}
+                onClick={() => navigate(`/purchase-order/${purchaseOrderId}/select-product`)}
+                className="h-12 w-full gap-2 rounded-xl border-dashed text-base font-bold"
+              >
+                <Plus className="size-5" />
+                Agregar productos
+              </Button>
+            </div>
+          </section>
+        </>
+      ) : (
+        <>
+          {items.length > 0 && (
+            <p className="px-1 text-sm text-muted-foreground">
+              Guarda o descarta los cambios de productos para agregar o sacar pedidos.
+            </p>
+          )}
+          <IncludedOrders
+            purchaseOrderId={purchaseOrderId}
+            orders={purchaseOrder.orders}
+            quantities={quantities}
+            disabled={isOffline || items.length > 0}
+          />
+        </>
       )}
-
-      <ChangesHistory purchaseOrderId={purchaseOrderId} />
-
-      <DeletePurchaseOrderButton
-        purchaseOrderId={purchaseOrderId}
-        label="Eliminar orden"
-        onDeleted={() => navigate("/purchase-order", { replace: true })}
-      />
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-lg flex-col gap-2">

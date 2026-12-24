@@ -70,8 +70,6 @@ export function IncludedOrders({ purchaseOrderId, orders: savedOrders, quantitie
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="px-1 text-lg font-black text-foreground">Pedidos ({orders.length})</h2>
-
       {orders.map((order) => (
         <article key={order.orderId} className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
           <div className="flex items-start justify-between gap-3">

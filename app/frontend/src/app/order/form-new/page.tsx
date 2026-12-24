@@ -128,7 +128,7 @@ export default function OrderFormNewPage() {
 
   return (
     // Solo se desliza la lista: el buscador y el botón quedan fijos aunque se abra el teclado.
-    <div className="mx-auto -mb-18 flex h-[calc(100dvh-65px)] max-w-lg flex-col md:h-[calc(100dvh-73px)]">
+    <div className="group/form mx-auto -mb-18 flex h-[calc(100dvh-65px)] max-w-lg flex-col md:h-[calc(100dvh-73px)]">
       {step === "cliente" && (
         <ClientStep
           header={

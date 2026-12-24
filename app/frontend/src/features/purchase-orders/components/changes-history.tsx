@@ -19,13 +19,14 @@ export function ChangesHistory({ purchaseOrderId }: { purchaseOrderId: number })
       <p className="px-1 text-sm text-muted-foreground">No se pudo cargar el historial de cambios.</p>
     );
   }
-  if (!changes?.length) return null;
+  if (!changes?.length) {
+    return <p className="px-1 py-4 text-sm text-muted-foreground">Todavía no hay cambios.</p>;
+  }
 
   const groups = groupChanges(changes);
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="px-1 text-lg font-black">Historial de cambios</h2>
       {(showsAll ? groups : groups.slice(0, 1)).map((group) => (
         <article key={group.id} className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
           <p className="border-b border-border/40 bg-muted/40 px-4 py-2.5 text-sm font-bold first-letter:uppercase">

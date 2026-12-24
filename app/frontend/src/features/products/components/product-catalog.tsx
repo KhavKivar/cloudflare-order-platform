@@ -74,30 +74,32 @@ export function ProductCatalog({ items, intro, onChange }: Props) {
         </div>
       </div>
       <div className="min-h-0 flex-1 divide-y divide-border/40 overflow-y-auto overscroll-contain">
-        <p className="px-4 py-3 text-sm leading-snug text-muted-foreground">{intro}</p>
+        <p className="px-4 py-3 text-sm leading-snug text-muted-foreground [@media(max-height:560px)]:group-has-[input:focus]/form:hidden">{intro}</p>
         {visible.length === 0 && (
           <p className="px-4 py-16 text-center text-muted-foreground">Nada coincide con "{search}"</p>
         )}
-        {visible.map(({ product, detail, quantity, step }) => (
-          <CatalogRow
-            key={product.id}
-            name={product.name}
-            detail={detail}
-            quantity={quantity}
-            step={step}
-            isActive={product.id === active?.id}
-            onAdd={() => {
-              setActive({ id: product.id, isNew: step === 1 });
-              onChange(product, step);
-            }}
-            onActivate={() => {
-              if (quantity !== undefined && product.id !== active?.id) {
-                setActive({ id: product.id, isNew: false });
-              }
-            }}
-            onChange={(next) => change(product, next)}
-          />
-        ))}
+        {visible.map(({ product, detail, quantity, step }) => {
+          const isActive = product.id === active?.id;
+          return (
+            <CatalogRow
+              key={product.id}
+              name={product.name}
+              detail={detail}
+              // En 0 vuelve a mostrar el +, salvo que se esté escribiendo ahí.
+              quantity={quantity || isActive ? quantity : undefined}
+              step={step}
+              isActive={isActive}
+              onAdd={() => {
+                setActive({ id: product.id, isNew: step === 1 });
+                onChange(product, step);
+              }}
+              onActivate={() => {
+                if (quantity && !isActive) setActive({ id: product.id, isNew: false });
+              }}
+              onChange={(next) => change(product, next)}
+            />
+          );
+        })}
       </div>
     </>
   );

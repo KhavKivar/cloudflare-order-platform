@@ -1,20 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
+import { ListCard } from "@/components/list-row";
 import { PageStatus } from "@/components/page-status";
 import { Button } from "@/components/ui/button";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
-import { OrderSummaryCard } from "@/features/orders/components/order-summary-card";
+import { SelectableOrderRow } from "@/features/orders/components/selectable-order-row";
 import { isAwaitingPurchase } from "@/features/orders/lib/order-status";
 import { createPurchaseOrder } from "@/features/purchase-orders/api/create-purchase-orders";
 import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 import { SupplierLines } from "@/features/purchase-orders/components/supplier-lines";
 import { mergeSupplierLines, supplierTotal } from "@/features/purchase-orders/lib/supplier-list";
 import { useOfflineStatus } from "@/hooks/use-offline";
-import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 
 export default function PurchaseOrderSelectNewPage() {
@@ -65,21 +65,18 @@ export default function PurchaseOrderSelectNewPage() {
     <div className="mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pt-4 pb-32">
       <div className="px-1">
         <h1 className="text-xl font-black leading-snug">Pedidos que vas a comprar</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Toca un pedido si quieres dejarlo fuera.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Ya están todos marcados. Toca uno para dejarlo fuera.</p>
       </div>
-      {orders.map((order) => {
-        const isSelected = !excludedIds.has(order.orderId);
-        const Icon = isSelected ? CheckCircle2 : Circle;
-        return (
-          <OrderSummaryCard
+      <ListCard>
+        {orders.map((order) => (
+          <SelectableOrderRow
             key={order.orderId}
             order={order}
-            pressed={isSelected}
-            leading={<Icon className={cn("size-7 shrink-0", isSelected ? "text-primary" : "text-muted-foreground/40")} />}
-            onClick={() => toggle(order.orderId)}
+            isSelected={!excludedIds.has(order.orderId)}
+            onToggle={() => toggle(order.orderId)}
           />
-        );
-      })}
+        ))}
+      </ListCard>
       {orders.length > 1 && (
         <Button
           variant="ghost"
