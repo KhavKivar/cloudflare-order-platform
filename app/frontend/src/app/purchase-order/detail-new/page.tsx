@@ -37,33 +37,35 @@ const STATUS_OPTIONS: { value: PurchaseOrderStatus; label: string; activeClass: 
   { value: "paid", label: "Pagado", activeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
 ];
 
-const NO_DRAFT: Record<number, number> = {};
+const NO_DRAFT: ReadonlyMap<number, number> = new Map();
 
 const buildRows = (orders: PurchaseOrderDetail["orders"]): ProductRow[] => {
   const rows = new Map<number, ProductRow>();
-  for (const order of orders) {
-    for (const line of order.lines) {
-      const row = rows.get(line.productId) ?? {
-        productId: line.productId,
-        productName: line.productName ?? "Producto",
-        originalQuantity: 0,
-        quantity: 0,
-        buyPriceSupplier: line.buyPriceSupplier,
-        hasMixedPrices: false,
-        sizeMl: line.sizeMl,
-        batchSize: line.batchSize,
-        clients: [],
-      };
-      row.originalQuantity += line.quantity;
-      row.quantity += line.quantity;
-      row.hasMixedPrices ||= line.buyPriceSupplier !== row.buyPriceSupplier;
-      row.clients.push({
-        orderId: order.orderId,
-        name: order.localName ?? "Cliente",
-        quantity: line.quantity,
-      });
-      rows.set(line.productId, row);
-    }
+  // Las líneas agregadas después tienen id mayor: así quedan siempre al final.
+  const lines = orders
+    .flatMap((order) => order.lines.map((line) => ({ order, line })))
+    .sort((a, b) => a.line.lineId - b.line.lineId);
+  for (const { order, line } of lines) {
+    const row = rows.get(line.productId) ?? {
+      productId: line.productId,
+      productName: line.productName ?? "Producto",
+      originalQuantity: 0,
+      quantity: 0,
+      buyPriceSupplier: line.buyPriceSupplier,
+      hasMixedPrices: false,
+      sizeMl: line.sizeMl,
+      batchSize: line.batchSize,
+      clients: [],
+    };
+    row.originalQuantity += line.quantity;
+    row.quantity += line.quantity;
+    row.hasMixedPrices ||= line.buyPriceSupplier !== row.buyPriceSupplier;
+    row.clients.push({
+      orderId: order.orderId,
+      name: order.localName ?? "Cliente",
+      quantity: line.quantity,
+    });
+    rows.set(line.productId, row);
   }
   return [...rows.values()];
 };
@@ -87,8 +89,9 @@ export default function PurchaseOrderDetailNewPage() {
 
   const savedRows = buildRows(purchaseOrder?.orders ?? []);
   const savedIds = new Set(savedRows.map((row) => row.productId));
-  const addedRows = products
-    .filter((product) => product.id in draft && !savedIds.has(product.id))
+  const addedRows = [...draft.keys()]
+    .filter((productId) => !savedIds.has(productId))
+    .flatMap((productId) => products.find((product) => product.id === productId) ?? [])
     .map((product): ProductRow => ({
       productId: product.id,
       productName: product.name,
@@ -102,7 +105,7 @@ export default function PurchaseOrderDetailNewPage() {
     }));
   const rows = [...savedRows, ...addedRows].map((row) => ({
     ...row,
-    quantity: draft[row.productId] ?? row.quantity,
+    quantity: draft.get(row.productId) ?? row.quantity,
     buyPriceSupplier: prices[row.productId] || row.buyPriceSupplier,
   }));
   const items = rows

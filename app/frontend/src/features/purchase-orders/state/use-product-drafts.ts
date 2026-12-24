@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
-type Draft = Record<number, number>;
+// Map y no objeto: conserva el orden en que se agregaron los productos.
+type Draft = ReadonlyMap<number, number>;
 
 type ProductDraftsStore = {
   drafts: Record<number, Draft>;
@@ -16,9 +17,9 @@ export const useProductDraftsStore = create<ProductDraftsStore>((set) => ({
     set(({ drafts }) => ({
       drafts: {
         ...drafts,
-        [purchaseOrderId]: { ...drafts[purchaseOrderId], [productId]: Math.max(0, quantity) },
+        [purchaseOrderId]: new Map(drafts[purchaseOrderId]).set(productId, Math.max(0, quantity)),
       },
     })),
   clearDraft: (purchaseOrderId) =>
-    set(({ drafts }) => ({ drafts: { ...drafts, [purchaseOrderId]: {} } })),
+    set(({ drafts }) => ({ drafts: { ...drafts, [purchaseOrderId]: new Map() } })),
 }));

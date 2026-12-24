@@ -25,9 +25,9 @@ export function ProductPicker({ products, isPending, priceField, priceLabel, onS
   const filtered = products.filter((product) => matchesSearch(search, product.name));
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="-mb-18 flex h-[calc(100dvh-65px)] flex-col bg-background md:h-[calc(100dvh-73px)]">
       {/* Search bar */}
-      <div className="sticky top-16 z-10 bg-background/95 backdrop-blur border-b border-border/40 px-4 py-3">
+      <div className="shrink-0 border-b border-border/40 px-4 py-3">
         <div className="flex items-center gap-3 rounded-xl bg-muted/50 border border-border/50 px-4 h-11 focus-within:border-primary/40 focus-within:bg-muted/80 transition-colors">
           <Search className="size-4 text-muted-foreground/50 shrink-0" />
           <input
@@ -57,7 +57,7 @@ export function ProductPicker({ products, isPending, priceField, priceLabel, onS
       </div>
 
       {/* Content */}
-      <div className="px-4 py-2">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2">
         {isPending && (
           <div className="flex justify-center py-20">
             <div className="size-8 animate-spin rounded-full border-4 border-border border-t-primary" />

@@ -25,7 +25,7 @@ export default function PurchaseOrderSelectProductPage() {
   });
 
   const includedIds = new Set([
-    ...Object.keys(draft ?? {}).map(Number),
+    ...(draft?.keys() ?? []),
     ...(purchaseOrder?.orders ?? []).flatMap((order) => order.lines.map((line) => line.productId)),
   ]);
 
