@@ -1,17 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import axios from "axios";
 import { Plus, ShoppingBag } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { toast } from "sonner";
 
 import { SearchField } from "@/components/search-field/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { deleteOrder } from "@/features/orders/api/delete-order";
 import { getOrders, type OrderListItem } from "@/features/orders/api/get-orders";
-import { type OrderStatus, updateOrderStatus } from "@/features/orders/api/update-order-status";
-import { OrderActionsSheet } from "@/features/orders/components/order-actions-sheet";
 import { OrderListCard } from "@/features/orders/components/order-list-card";
 import { queryKeys } from "@/features/orders/config/constants";
 import {
@@ -20,7 +15,6 @@ import {
   orderFilterFrom,
 } from "@/features/orders/lib/order-filters";
 import { useDebounce } from "@/hooks/use-debounce";
-import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { dayLabel, localDayKey } from "@/utils/local-day";
 import { matchesSearch } from "@/utils/search";
@@ -48,18 +42,12 @@ const toRows = (orders: OrderListItem[]): Row[] => {
 
 export default function OrdersListPage() {
   const navigate = useNavigate();
-  const { isOffline } = useOfflineStatus();
-  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = orderFilterFrom(searchParams.get("estado"));
 
   const [search, setSearch] = useState("");
   const [searchByProduct, setSearchByProduct] = useState(false);
   const debouncedSearch = useDebounce(search, 300);
-
-  const [sheetOrderId, setSheetOrderId] = useState<number | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [updatingStatus, setUpdatingStatus] = useState<OrderStatus | null>(null);
 
   const { data, isPending, isFetching, error } = useQuery({
     queryKey: queryKeys.orders,
@@ -75,46 +63,6 @@ export default function OrdersListPage() {
       : matchesSearch(debouncedSearch, order.localName, String(order.orderId));
   });
   const rows = toRows(visibleOrders);
-  const sheetOrder = orders.find((order) => order.orderId === sheetOrderId);
-
-  const updateStatusMutation = useMutation({
-    mutationFn: (payload: { orderId: number; status: OrderStatus }) =>
-      updateOrderStatus(payload.orderId, payload.status),
-    onMutate: ({ status }) => setUpdatingStatus(status),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.orders });
-      setSheetOpen(false);
-      toast.success("Estado actualizado");
-    },
-    onError: () => toast.error("No se pudo cambiar el estado"),
-    onSettled: () => setUpdatingStatus(null),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteOrder,
-    onSuccess: () => {
-      setSheetOpen(false);
-      toast.success("Pedido eliminado");
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders });
-    },
-    onError: (mutationError) => {
-      const message = axios.isAxiosError(mutationError)
-        ? mutationError.response?.data?.message
-        : undefined;
-      toast.error(message ?? "No se pudo eliminar el pedido");
-    },
-  });
-
-  const requireConnection = () => {
-    if (!isOffline) return true;
-    toast.error("Esta acción requiere conexión a internet");
-    return false;
-  };
-
-  const openSheet = (orderId: number) => {
-    setSheetOrderId(orderId);
-    setSheetOpen(true);
-  };
 
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -124,7 +72,10 @@ export default function OrdersListPage() {
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
-    estimateSize: (index) => (rows[index]?.type === "day" ? 44 : 190),
+    estimateSize: (index) => {
+      const row = rows[index]!;
+      return row.type === "day" ? 44 : 220 + row.order.lines.length * 62;
+    },
     getItemKey: (index) => rows[index]!.key,
     overscan: 6,
     scrollMargin,
@@ -261,7 +212,7 @@ export default function OrdersListPage() {
                   </div>
                 ) : (
                   <div className="pb-3">
-                    <OrderListCard order={row.order} onOpen={() => openSheet(row.order.orderId)} />
+                    <OrderListCard order={row.order} />
                   </div>
                 )}
               </div>
@@ -278,23 +229,6 @@ export default function OrdersListPage() {
         <Plus className="h-5 w-5" />
         Nuevo pedido
       </button>
-
-      <OrderActionsSheet
-        order={sheetOrder}
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        updatingStatus={updatingStatus}
-        isDeleting={deleteMutation.isPending}
-        onStatusChange={(status) => {
-          if (sheetOrder && requireConnection()) {
-            updateStatusMutation.mutate({ orderId: sheetOrder.orderId, status });
-          }
-        }}
-        onEdit={() => sheetOrder && navigate(`/order/${sheetOrder.orderId}/edit`)}
-        onDelete={() => {
-          if (sheetOrder && requireConnection()) deleteMutation.mutate(sheetOrder.orderId);
-        }}
-      />
     </div>
   );
 }
