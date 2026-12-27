@@ -42,7 +42,6 @@ export const purchaseOrders = sqliteTable("purchase_orders", {
 	id: integer().primaryKey({ autoIncrement: true }),
 	status: text().default("pending").notNull(),
 	createdAt: numeric("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
-	version: text({ enum: ["old", "new"] }).default("old").notNull(),
 },
 (table) => [
 	check("purchase_orders_check_1", sql`"status" IN ('pending', 'received', 'paid', 'cancelled'`),
@@ -55,7 +54,6 @@ export const orders = sqliteTable("orders", {
 	purchaseOrderId: integer("purchase_order_id").references(() => purchaseOrders.id, { onDelete: "set null" } ),
 	status: text().default("pending").notNull(),
 	createdAt: numeric("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
-	version: text({ enum: ["old", "new"] }).default("old").notNull(),
 },
 (table) => [
 	check("purchase_orders_check_1", sql`"status" IN ('pending', 'received', 'paid', 'cancelled'`),
@@ -76,12 +74,3 @@ export const orderLines = sqliteTable("order_lines", {
 	check("orders_check_2", sql`"status" IN ('pending', 'paid', 'delivered', 'delivered_paid', 'cancelled'`),
 ]);
 
-export const purchaseOrderChanges = sqliteTable("purchase_order_changes", {
-	id: integer().primaryKey({ autoIncrement: true }),
-	purchaseOrderId: integer("purchase_order_id").notNull().references(() => purchaseOrders.id, { onDelete: "cascade" }),
-	orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
-	productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
-	quantityBefore: integer("quantity_before").notNull(),
-	quantityAfter: integer("quantity_after").notNull(),
-	createdAt: numeric("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
-});

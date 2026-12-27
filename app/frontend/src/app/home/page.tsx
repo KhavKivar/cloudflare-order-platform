@@ -13,7 +13,6 @@ import { toast } from "sonner";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
-import { VersionSwitcher } from "@/features/purchase-orders/components/version-switcher";
 import { dailyRevenueFromOrders } from "@/features/revenue/lib/daily-revenue";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
@@ -162,8 +161,6 @@ export default function Home() {
           ))}
 
         </div>
-
-        <VersionSwitcher />
 
       </div>
     </div>

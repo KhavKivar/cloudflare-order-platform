@@ -61,29 +61,6 @@ export const purchaseOrderUpdateSchema = z.object({
   orderListIds: z.array(z.number()),
 });
 
-export const purchaseOrderProductsUpdateSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        productId: z.number().int().positive(),
-        quantity: z.number().int().min(0),
-        lines: z
-          .array(
-            z.object({
-              lineId: z.number().int().positive(),
-              quantity: z.number().int().min(0),
-            }),
-          )
-          .optional(),
-      }),
-    )
-    .min(1)
-    .refine(
-      (items) => new Set(items.map((item) => item.productId)).size === items.length,
-      { message: "Producto repetido" },
-    ),
-});
-
 export type PurchaseOrder = z.infer<typeof purchaseOrderSchema>;
 export type OrderPurchaseLineItem = z.infer<typeof purchaseOrderLineItemSchema>;
 export type OrderPurchaseListItem = z.infer<typeof purchaseOrderListItemSchema>;
@@ -91,5 +68,4 @@ export type PurchaseOrderDetailLine = z.infer<typeof purchaseOrderDetailLineSche
 export type PurchaseOrderDetailOrder = z.infer<typeof purchaseOrderDetailOrderSchema>;
 export type PurchaseOrderDetail = z.infer<typeof purchaseOrderDetailSchema>;
 export type CreatePurchaseOrderInput = z.infer<typeof purchaseOrderCreateSchema>;
-export type PurchaseOrderProductsUpdateInput = z.infer<typeof purchaseOrderProductsUpdateSchema>;
 export type PurchaseOrderStatusUpdateInput = z.infer<typeof purchaseOrderStatusUpdateSchema>;

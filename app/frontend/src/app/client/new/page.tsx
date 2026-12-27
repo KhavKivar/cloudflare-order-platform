@@ -5,10 +5,10 @@ import {
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2, MapPin, Phone, Users } from "lucide-react";
 import { useForm, type SubmitHandler } from "react-hook-form";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -26,17 +26,12 @@ export default function NewClientPage() {
   });
 
   const navigate = useNavigate();
-  const location = useLocation();
-  const queryClient = useQueryClient();
 
   const { mutate, isPending, error } = useMutation({
     mutationFn: createClient,
     onSuccess: () => {
       toast.success("Cliente creado");
-      queryClient.invalidateQueries({ queryKey: ["clients"] });
-      // Si se vino desde un pedido a medio hacer, se vuelve a él.
-      if (location.state?.goBack) navigate(-1);
-      else navigate("/client", { replace: true });
+      navigate("/client", { replace: true });
     },
   });
 

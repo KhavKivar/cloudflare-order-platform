@@ -4,30 +4,21 @@ import { Navigate, Route, Routes } from "react-router";
 import ClientCreatePage from "./client/new/page";
 import ClientListPage from "./client/page";
 import Home from "./home/page";
-import HomeNewPage from "./home-new/page";
 import Layout from "./layout";
-import MorePage from "./more/page";
 
 import OrderEditPage from "./order/edit/page";
+import EditSelectProductPage from "./order/edit/select-product/page";
 import OrderCreatePage from "./order/new/page";
 import SelectClientPage from "./order/new/select-client/page";
 import SelectProductPage from "./order/new/select-product/page";
-import OrderDetailNewPage from "./order/detail-new/page";
-import OrderFormNewPage from "./order/form-new/page";
-import OrderListNewPage from "./order/list-new/page";
 import OrderListPage from "./order/page";
 import ProductListPage from "./product/page";
 import ProductCreatePage from "./product/new/page";
 import ProductEditPage from "./product/edit/page";
-import PurchaseOrderSelectProductPage from "./purchase-order/select-product/page";
-import PurchaseOrderDetailNewPage from "./purchase-order/detail-new/page";
-import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 import PurchaseOrderDetailPage from "./purchase-order/detail/page";
 import PurchaseOrderNewLayout from "./purchase-order/new/page";
 import PurchaseOrderSelectPage from "./purchase-order/new/select/page";
 import PurchaseOrderSummaryPage from "./purchase-order/new/summary/page";
-import PurchaseOrderListNewPage from "./purchase-order/list-new/page";
-import PurchaseOrderSelectNewPage from "./purchase-order/select-new/page";
 import PurchaseOrderListPage from "./purchase-order/page";
 import StatsPage from "./stats/page";
 import LoginPage from "./login/page";
@@ -62,7 +53,6 @@ const persister: Persister = {
 };
 
 function App() {
-  const isNew = useFlowVersionStore((state) => state.version) === "new";
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
       <Routes>
@@ -70,36 +60,28 @@ function App() {
 
         <Route element={<AuthGuard />}>
           <Route element={<Layout />}>
-            <Route path="/" element={isNew ? <HomeNewPage /> : <Home />} />
+            <Route path="/" element={<Home />} />
             <Route path="/stats" element={<StatsPage />} />
-            <Route path="/order" element={isNew ? <OrderListNewPage /> : <OrderListPage />} />
-            <Route path="/order/new" element={isNew ? <OrderFormNewPage /> : <OrderCreatePage />} />
+            <Route path="/order" element={<OrderListPage />} />
+            <Route path="/order/new" element={<OrderCreatePage />} />
             <Route path="/order/new/select-client" element={<SelectClientPage />} />
             <Route path="/order/new/select-product" element={<SelectProductPage />} />
-            <Route path="/order/:id/edit" element={isNew ? <OrderFormNewPage key="edit" /> : <OrderEditPage />} />
-            {isNew && <Route path="/order/:id" element={<OrderDetailNewPage />} />}
-            {isNew && <Route path="/more" element={<MorePage />} />}
-            <Route path="/order/:id/edit/select-product" element={<SelectProductPage />} />
+            <Route path="/order/:id/edit" element={<OrderEditPage />} />
+            <Route path="/order/:id/edit/select-product" element={<EditSelectProductPage />} />
 
             <Route path="/client" element={<ClientListPage />} />
             <Route path="/client/new" element={<ClientCreatePage />} />
             <Route path="/product" element={<ProductListPage />} />
             <Route path="/product/new" element={<ProductCreatePage />} />
             <Route path="/product/:id/edit" element={<ProductEditPage />} />
-            <Route path="/purchase-order" element={isNew ? <PurchaseOrderListNewPage /> : <PurchaseOrderListPage />} />
+            <Route path="/purchase-order" element={<PurchaseOrderListPage />} />
             <Route
               path="/purchase-order/:id"
-              element={
-                isNew ? <PurchaseOrderDetailNewPage /> : <PurchaseOrderDetailPage />
-              }
-            />
-            <Route
-              path="/purchase-order/:id/select-product"
-              element={<PurchaseOrderSelectProductPage />}
+              element={<PurchaseOrderDetailPage />}
             />
             <Route
               path="/purchase-order/new"
-              element={isNew ? <PurchaseOrderSelectNewPage /> : <PurchaseOrderNewLayout />}
+              element={<PurchaseOrderNewLayout />}
             >
               <Route index element={<Navigate to="select" replace />} />
               <Route path="select" element={<PurchaseOrderSelectPage />} />

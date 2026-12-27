@@ -1,6 +1,5 @@
 import API_BASE_URL from "@/config/api";
 import axios from "axios";
-import { useFlowVersionStore } from "@/features/purchase-orders/state/use-flow-version";
 
 const httpClient = axios.create({
   baseURL: API_BASE_URL,
@@ -32,8 +31,6 @@ httpClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  // Cada versión tiene sus propios pedidos y órdenes de compra.
-  config.params = { ...config.params, version: useFlowVersionStore.getState().version };
   return config;
 });
 

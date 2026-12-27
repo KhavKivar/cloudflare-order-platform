@@ -1,33 +1,46 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { Package, Search } from "lucide-react";
 
-import type { Product } from "@/features/products/api/product.schema";
+import httpClient from "@/lib/api-provider";
+import type { Product } from "@/features/orders/api/product.schema";
 import { formatChileanPeso } from "@/utils/format-currency";
 import { matchesSearch } from "@/utils/search";
+import { useOrderDraftStore } from "@/features/orders/state/use-order-draft";
 
-type Props = {
-  products: Product[];
-  isPending: boolean;
-  priceField: "sellPriceClient" | "buyPriceSupplier";
-  priceLabel: string;
-  onSelect: (product: Product) => void;
-};
+type ProductQuery = { products: Product[] };
 
-export function ProductPicker({ products, isPending, priceField, priceLabel, onSelect }: Props) {
+export default function EditSelectProductPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { setDraft } = useOrderDraftStore();
   const [search, setSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const { data, isPending } = useQuery<ProductQuery>({
+    queryKey: ["products"],
+    queryFn: () => httpClient.get("/products").then((res) => res.data),
+  });
 
   useEffect(() => {
     const id = setTimeout(() => inputRef.current?.focus(), 150);
     return () => clearTimeout(id);
   }, []);
 
-  const filtered = products.filter((product) => matchesSearch(search, product.name));
+  const filtered = useMemo(() => {
+    if (!data?.products) return [];
+    return data.products.filter((p) => matchesSearch(search, p.name));
+  }, [data?.products, search]);
+
+  const handleSelect = (product: Product) => {
+    setDraft({ ...(location.state ?? {}), selectProduct: product });
+    navigate(-1);
+  };
 
   return (
-    <div className="-mb-18 flex h-[calc(100dvh-65px)] flex-col bg-background md:h-[calc(100dvh-73px)]">
-      {/* Search bar */}
-      <div className="shrink-0 border-b border-border/40 px-4 py-3">
+    <div className="bg-background min-h-screen">
+      <div className="sticky top-16 z-10 bg-background/95 backdrop-blur border-b border-border/40 px-4 py-3">
         <div className="flex items-center gap-3 rounded-xl bg-muted/50 border border-border/50 px-4 h-11 focus-within:border-primary/40 focus-within:bg-muted/80 transition-colors">
           <Search className="size-4 text-muted-foreground/50 shrink-0" />
           <input
@@ -47,17 +60,16 @@ export function ProductPicker({ products, isPending, priceField, priceLabel, onS
           )}
         </div>
 
-        {!isPending && (
+        {!isPending && data?.products && (
           <p className="text-[11px] text-muted-foreground/40 font-bold uppercase tracking-wider mt-2 px-1">
-            {filtered.length === products.length
-              ? `${products.length} productos`
-              : `${filtered.length} de ${products.length}`}
+            {filtered.length === data.products.length
+              ? `${data.products.length} productos`
+              : `${filtered.length} de ${data.products.length}`}
           </p>
         )}
       </div>
 
-      {/* Content */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2">
+      <div className="px-4 py-2">
         {isPending && (
           <div className="flex justify-center py-20">
             <div className="size-8 animate-spin rounded-full border-4 border-border border-t-primary" />
@@ -81,7 +93,7 @@ export function ProductPicker({ products, isPending, priceField, priceLabel, onS
             {filtered.map((product) => (
               <button
                 key={product.id}
-                onClick={() => onSelect(product)}
+                onClick={() => handleSelect(product)}
                 className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/40 active:bg-primary/5 transition-colors text-left"
               >
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20">
@@ -92,11 +104,11 @@ export function ProductPicker({ products, isPending, priceField, priceLabel, onS
                     {product.name}
                   </p>
                   <p className="text-xs text-muted-foreground/50 mt-0.5">
-                    {priceLabel}
+                    Precio sugerido
                   </p>
                 </div>
                 <span className="text-sm font-black text-primary shrink-0 ml-2">
-                  {formatChileanPeso(product[priceField])}
+                  {formatChileanPeso(product.sellPriceClient)}
                 </span>
               </button>
             ))}
