@@ -1,171 +1,229 @@
-import {
-  BarChart3,
-  ChevronRight,
-  Package,
-  Package2,
-  ShoppingBag,
-  TrendingUp,
-  Users,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronRight, ClipboardList, Package, Plus, TrendingUp } from "lucide-react";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 
-import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
-import { VersionSwitcher } from "@/features/purchase-orders/components/version-switcher";
+import { orderProfit, orderTotal } from "@/features/orders/lib/order-amounts";
+import { matchesOrderFilter } from "@/features/orders/lib/order-filters";
+import { ORDER_STATUS_DOTS, ORDER_STATUS_LABELS } from "@/features/orders/lib/order-status";
 import { dailyRevenueFromOrders } from "@/features/revenue/lib/daily-revenue";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-import { useQuery } from "@tanstack/react-query";
+import { dayLabel, localDayKey } from "@/utils/local-day";
 
-const NAV_ITEMS = [
-  {
-    id: "ventas",
-    href: "/order",
-    icon: ShoppingBag,
-    label: "Ventas (Pedidos)",
-    description: "Gestionar pedidos de clientes",
-    iconClass: "text-primary",
-    bgClass: "bg-primary/10",
-  },
-  {
-    id: "compras",
-    href: "/purchase-order",
-    icon: Package,
-    label: "Compras",
-    description: "Órdenes a proveedores",
-    iconClass: "text-blue-400",
-    bgClass: "bg-blue-500/10",
-  },
-  {
-    id: "stats",
-    href: "/stats",
-    icon: BarChart3,
-    label: "Estadísticas",
-    description: "Reportes de ingresos y KPIs",
-    iconClass: "text-emerald-400",
-    bgClass: "bg-emerald-500/10",
-  },
-  {
-    id: "clientes",
-    href: "/client",
-    icon: Users,
-    label: "Clientes",
-    description: "Directorio de locales y rutas",
-    iconClass: "text-amber-500",
-    bgClass: "bg-amber-500/10",
-  },
-  {
-    id: "productos",
-    href: "/product",
-    icon: Package2,
-    label: "Productos",
-    description: "Catálogo & precios",
-    iconClass: "text-purple-400",
-    bgClass: "bg-purple-500/10",
-  },
+const MONTH_NAMES = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
 ];
+const RECENT_ORDERS = 5;
 
 export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    if (
-      location.state &&
-      typeof location.state === "object" &&
-      "toast" in location.state
-    ) {
+    if (location.state && typeof location.state === "object" && "toast" in location.state) {
       const message = (location.state as { toast: string }).toast;
       setTimeout(() => toast.success(message), 100);
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location, navigate]);
 
-  const { data: ordersData } = useQuery({ queryKey: queryKeys.orders, queryFn: queryFns.orders });
-  const revenue = dailyRevenueFromOrders(ordersData?.orders ?? []);
+  const { data, isPending } = useQuery({ queryKey: queryKeys.orders, queryFn: queryFns.orders });
+  const orders = data?.orders ?? [];
 
   const now = new Date();
-  const thisMonthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonthStart = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, "0")}-01`;
-  const lastMonthEnd = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, "0")}-${String(new Date(now.getFullYear(), now.getMonth(), 0).getDate()).padStart(2, "0")}`;
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const revenue = dailyRevenueFromOrders(orders);
+  // "2026-12" es prefijo de todos los días de diciembre de 2026.
+  const monthRevenue = (month: Date) => {
+    const prefix = localDayKey(month).slice(0, 7);
+    return revenue.filter((r) => r.day.startsWith(prefix)).reduce((sum, r) => sum + r.revenue, 0);
+  };
 
-  const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-  const thisMonthName = MONTH_NAMES[now.getMonth()];
-  const lastMonthName = MONTH_NAMES[lastMonthDate.getMonth()];
-
-  const thisMonthRevenue =
-    revenue.filter((r) => r.day >= thisMonthStart).reduce((sum, r) => sum + r.revenue, 0);
-
-  const lastMonthRevenue =
-    revenue
-      .filter((r) => r.day >= lastMonthStart && r.day <= lastMonthEnd)
-      .reduce((sum, r) => sum + r.revenue, 0);
+  const todayKey = localDayKey(now);
+  const todayOrders = orders.filter(
+    (order) => order.status !== "cancelled" && localDayKey(new Date(order.createdAt)) === todayKey,
+  );
+  const pendingOrders = orders.filter((order) => matchesOrderFilter(order, "pending"));
+  const withoutPurchaseOrder = orders.filter((order) => matchesOrderFilter(order, "no_oc"));
 
   return (
-    <div className="min-h-screen bg-background selection:bg-primary/30">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-6 pb-4 sm:px-6 sm:pt-10">
-
-        {/* HERO */}
-        <Card className="relative overflow-hidden rounded-xl sm:rounded-2xl border border-border bg-card shadow-sm dark:shadow-none">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/8 via-transparent to-transparent pointer-events-none" />
-          <CardContent className="p-4 sm:p-7">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 space-y-3">
-                <div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground/60 mb-0.5">
-                    <TrendingUp className="h-3 w-3" />
-                    <span>Ganancia este mes ({thisMonthName})</span>
-                  </div>
-                  <p className="text-2xl font-black tracking-tighter text-foreground sm:text-4xl">
-                    {formatChileanPeso(thisMonthRevenue)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-4 border-t border-border/50 pt-3">
-                  <div>
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground/60 mb-0.5">
-                      <BarChart3 className="h-3 w-3" />
-                      <span>Ganancia mes anterior ({lastMonthName})</span>
-                    </div>
-                    <p className="text-lg font-black tracking-tighter text-muted-foreground/80 sm:text-3xl">
-                      {formatChileanPeso(lastMonthRevenue)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="flex h-9 w-9 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-primary/10 border border-primary/20 self-center">
-                <TrendingUp className="h-4 w-4 sm:h-6 sm:w-6 text-primary" />
-              </div>
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 pt-4 pb-8">
+        <button
+          type="button"
+          onClick={() => navigate("/stats")}
+          className="rounded-3xl bg-foreground p-5 text-left text-background shadow-lg transition active:scale-[0.99] touch-manipulation"
+        >
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-sm font-semibold opacity-70">
+              <TrendingUp className="h-4 w-4" />
+              Ganancia de {MONTH_NAMES[now.getMonth()]}
+            </span>
+            <ChevronRight className="h-5 w-5 opacity-50" />
+          </div>
+          {isPending ? (
+            <Skeleton className="mt-2 h-10 w-48 bg-background/20" />
+          ) : (
+            <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
+              {formatChileanPeso(monthRevenue(now))}
+            </p>
+          )}
+          <div className="mt-4 flex gap-6 border-t border-background/15 pt-3 text-sm">
+            <div>
+              <p className="opacity-60">Hoy</p>
+              <p className="font-bold tabular-nums">
+                {todayOrders.length} {todayOrders.length === 1 ? "pedido" : "pedidos"} · +
+                {formatChileanPeso(todayOrders.reduce((sum, o) => sum + orderProfit(o.lines), 0))}
+              </p>
             </div>
-          </CardContent>
-        </Card>
+            <div>
+              <p className="opacity-60 first-letter:uppercase">{MONTH_NAMES[lastMonth.getMonth()]}</p>
+              <p className="font-bold tabular-nums">{formatChileanPeso(monthRevenue(lastMonth))}</p>
+            </div>
+          </div>
+        </button>
 
-        {/* NAV CARDS */}
-        <div className="flex flex-col gap-3">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => navigate(item.href)}
-              className="w-full flex items-center gap-4 px-5 py-5 text-left rounded-2xl border border-border bg-card shadow-sm dark:shadow-none active:bg-muted/40 hover:border-border/80 transition-colors"
-            >
-              <div className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl", item.bgClass)}>
-                <item.icon className={cn("h-7 w-7", item.iconClass)} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-base text-foreground">{item.label}</p>
-                <p className="text-sm text-muted-foreground/60 mt-0.5">{item.description}</p>
-              </div>
-              <ChevronRight className="h-5 w-5 text-muted-foreground/30 shrink-0" />
-            </button>
-          ))}
-
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => navigate("/order/new")}
+            className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground shadow-md shadow-primary/25 transition active:scale-[0.98] touch-manipulation"
+          >
+            <Plus className="h-5 w-5" />
+            Nuevo pedido
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/purchase-order/new")}
+            className="flex h-16 items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card text-base font-bold text-foreground transition active:scale-[0.98] touch-manipulation"
+          >
+            <Package className="h-5 w-5" />
+            Nueva compra
+          </button>
         </div>
 
-        <VersionSwitcher />
+        <section>
+          <h2 className="mb-2 px-1 text-sm font-bold text-muted-foreground">Por atender</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <SummaryTile
+              label="Pendientes"
+              count={pendingOrders.length}
+              detail={`${formatChileanPeso(pendingOrders.reduce((sum, o) => sum + orderTotal(o.lines), 0))} en pedidos`}
+              dotClass={ORDER_STATUS_DOTS.pending}
+              isLoading={isPending}
+              onClick={() => navigate("/order?estado=pending")}
+            />
+            <SummaryTile
+              label="Sin OC"
+              count={withoutPurchaseOrder.length}
+              detail="Sin orden de compra"
+              dotClass={ORDER_STATUS_DOTS.paid}
+              isLoading={isPending}
+              onClick={() => navigate("/order?estado=no_oc")}
+            />
+          </div>
+        </section>
 
+        <section>
+          <div className="mb-1 flex items-center justify-between px-1">
+            <h2 className="text-sm font-bold text-muted-foreground">Últimos pedidos</h2>
+            <button
+              type="button"
+              onClick={() => navigate("/order?estado=all")}
+              className="-mr-2 h-10 px-2 text-sm font-bold text-primary"
+            >
+              Ver todos
+            </button>
+          </div>
+          <div className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-card">
+            {isPending &&
+              [0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center justify-between p-4">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-5 w-16" />
+                </div>
+              ))}
+            {!isPending && orders.length === 0 && (
+              <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+                <ClipboardList className="h-4 w-4" />
+                Todavía no hay pedidos
+              </p>
+            )}
+            {orders.slice(0, RECENT_ORDERS).map((order) => (
+              <button
+                key={order.orderId}
+                type="button"
+                onClick={() => navigate(`/order/${order.orderId}/edit`)}
+                className="flex w-full items-center gap-3 p-4 text-left active:bg-muted/50 touch-manipulation"
+              >
+                <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", ORDER_STATUS_DOTS[order.status])} />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-semibold leading-snug">
+                    {order.localName ?? "Cliente"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    #{order.orderId} · {dayLabel(new Date(order.createdAt), now)} ·{" "}
+                    {ORDER_STATUS_LABELS[order.status]}
+                  </span>
+                </span>
+                <span className="shrink-0 font-bold tabular-nums">
+                  {formatChileanPeso(orderTotal(order.lines))}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
+  );
+}
+
+function SummaryTile({
+  label,
+  count,
+  detail,
+  dotClass,
+  isLoading,
+  onClick,
+}: {
+  label: string;
+  count: number;
+  detail: string;
+  dotClass: string;
+  isLoading: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col rounded-2xl border border-border/60 bg-card p-4 text-left transition active:scale-[0.98] active:bg-muted/40 touch-manipulation"
+    >
+      <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+        <span className={cn("h-2 w-2 rounded-full", dotClass)} />
+        {label}
+      </span>
+      {isLoading ? (
+        <Skeleton className="mt-2 h-8 w-12" />
+      ) : (
+        <span className="mt-1 text-3xl font-black tabular-nums">{count}</span>
+      )}
+      <span className="mt-0.5 text-xs text-muted-foreground">{detail}</span>
+    </button>
   );
 }

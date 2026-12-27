@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { BarChart3, Home, Package, ShoppingBag, Users } from "lucide-react";
+import { Home, Package, Package2, ShoppingBag, Users } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 
 const NAV_ITEMS = [
@@ -7,25 +7,22 @@ const NAV_ITEMS = [
   { href: "/order", icon: ShoppingBag, label: "Ventas" },
   { href: "/purchase-order", icon: Package, label: "Compras" },
   { href: "/client", icon: Users, label: "Clientes" },
-  { href: "/stats", icon: BarChart3, label: "Stats" },
+  { href: "/product", icon: Package2, label: "Productos" },
 ];
 
 export default function MobileNav() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const isActive = (href: string) => {
-    if (href === "/") return location.pathname === "/";
-    return location.pathname.startsWith(href);
-  };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-xl safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-center justify-around px-1 h-16">
         {NAV_ITEMS.map((item) => {
-          const active = isActive(item.href);
+          const active = location.pathname === item.href;
           return (
             <button
+              type="button"
               key={item.href}
               onClick={() => navigate(item.href)}
               className={cn(

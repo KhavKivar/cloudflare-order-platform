@@ -1,9 +1,13 @@
 import { useEffect, useMemo } from "react";
 import { Outlet, useLocation } from "react-router";
 
+import MobileNav from "@/components/mobile-nav/mobile-nav";
 import Navbar from "@/components/navbar/navbar";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdatePrompt } from "@/components/update-prompt";
+
+// Pantallas de la barra inferior: se llega a ellas por pestaña, no con "volver".
+const TAB_PATHS = ["/", "/order", "/purchase-order", "/client", "/product"];
 
 type NavbarConfig = {
   title: string;
@@ -85,11 +89,7 @@ export default function Layout() {
     }
     switch (location.pathname) {
       case "/order":
-        return {
-          title: "Pedidos",
-          showBack: true,
-          backTo: "/",
-        };
+        return { title: "Ventas" };
       case "/order/new":
         return {
           title: "Nuevo pedido manual",
@@ -109,28 +109,16 @@ export default function Layout() {
           backTo: "/order/new",
         };
       case "/purchase-order":
-        return {
-          title: "Ordenes de compra",
-          showBack: true,
-          backTo: "/",
-        };
+        return { title: "Compras" };
       case "/client/new":
         return {
           title: "Nuevo cliente",
           showBack: true,
         };
       case "/client":
-        return {
-          title: "Clientes",
-          showBack: true,
-          backTo: "/",
-        };
+        return { title: "Clientes" };
       case "/product":
-        return {
-          title: "Productos",
-          showBack: true,
-          backTo: "/",
-        };
+        return { title: "Productos" };
       case "/product/new":
         return {
           title: "Nuevo producto",
@@ -143,15 +131,17 @@ export default function Layout() {
         };
       default:
         return {
-          title: "Panel Principal",
-          subtitle: "Vasvani App",
+          title: "Inicio",
+          subtitle: "Vasvani",
         };
     }
   }, [location.pathname]);
 
+  const isTab = TAB_PATHS.includes(location.pathname);
+
   return (
     <div className="min-h-screen">
-      <Toaster position="bottom-center" />
+      <Toaster position="top-center" />
       <UpdatePrompt />
       <Navbar
         title={navbarConfig.title}
@@ -160,9 +150,10 @@ export default function Layout() {
         backTo={navbarConfig.backTo}
         action={navbarConfig.action}
       />
-      <main>
+      <main className={isTab ? "pb-[calc(4.5rem+env(safe-area-inset-bottom))]" : "pb-18"}>
         <Outlet />
       </main>
+      {isTab && <MobileNav />}
     </div>
   );
 }
