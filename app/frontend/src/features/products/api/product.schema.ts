@@ -26,13 +26,16 @@ export const ProductSchema = z.object({
 });
 
 export const CreateProductDtoSchema = z.object({
-  name: z.string().min(1, "El nombre es requerido"),
-  type: z.enum(PRODUCT_TYPES, { message: "Seleccioná un tipo" }),
-  sizeMl: z.number().positive().nullable().optional(),
-  sellPriceClient: z.number().positive("El precio de venta debe ser mayor a 0"),
-  buyPriceSupplier: z.number().positive("El precio de compra debe ser mayor a 0"),
+  name: z.string().min(1, "Falta el nombre"),
+  type: z.enum(PRODUCT_TYPES, { message: "Elige un tipo" }),
+  sizeMl: z.number().positive("Debe ser mayor a 0").nullable().optional(),
+  sellPriceClient: z.number({ message: "Falta el precio" }).positive("Debe ser mayor a 0"),
+  buyPriceSupplier: z.number({ message: "Falta el precio" }).positive("Debe ser mayor a 0"),
   description: z.string().optional(),
-  batchSize: z.number().int().positive("El tamaño de caja debe ser mayor a 0"),
+  batchSize: z
+    .number({ message: "Faltan las unidades" })
+    .int("Sin decimales")
+    .positive("Debe ser mayor a 0"),
 });
 
 export const UpdateProductDtoSchema = CreateProductDtoSchema.partial();

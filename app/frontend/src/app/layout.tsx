@@ -50,6 +50,12 @@ export default function Layout() {
         showBack: true,
       };
     }
+    if (/^\/client\/[^/]+\/edit$/.test(location.pathname)) {
+      return {
+        title: "Editar cliente",
+        showBack: true,
+      };
+    }
     if (
       location.pathname.startsWith("/product/") &&
       location.pathname.endsWith("/edit")

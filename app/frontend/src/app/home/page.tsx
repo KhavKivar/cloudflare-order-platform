@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, ClipboardList, Package, Plus, TrendingUp } from "lucide-react";
+import { BarChart3, ClipboardList, Package, Plus, TrendingUp } from "lucide-react";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -69,13 +69,10 @@ export default function Home() {
           onClick={() => navigate("/stats")}
           className="rounded-3xl bg-foreground p-5 text-left text-background shadow-lg transition active:scale-[0.99] touch-manipulation"
         >
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-sm font-semibold opacity-70">
-              <TrendingUp className="h-4 w-4" />
-              Ganancia de {MONTH_NAMES[now.getMonth()]}
-            </span>
-            <ChevronRight className="h-5 w-5 opacity-50" />
-          </div>
+          <span className="flex items-center gap-1.5 text-sm font-semibold opacity-70">
+            <TrendingUp className="h-4 w-4" />
+            Ganancia de {MONTH_NAMES[now.getMonth()]}
+          </span>
           {isPending ? (
             <Skeleton className="mt-2 h-10 w-48 bg-background/20" />
           ) : (
@@ -96,6 +93,10 @@ export default function Home() {
               <p className="font-bold tabular-nums">{formatChileanPeso(monthRevenue(lastMonth))}</p>
             </div>
           </div>
+          <span className="mt-4 flex h-11 items-center justify-center gap-2 rounded-xl bg-background/15 text-sm font-bold">
+            <BarChart3 className="h-4 w-4" />
+            Ver estadísticas
+          </span>
         </button>
 
         <div className="grid grid-cols-2 gap-3">

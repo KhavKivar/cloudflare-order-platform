@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider, type Persister } from "@tanstack/react-query-persist-client";
 import { Navigate, Route, Routes } from "react-router";
+import ClientEditPage from "./client/edit/page";
 import ClientCreatePage from "./client/new/page";
 import ClientListPage from "./client/page";
 import Home from "./home/page";
@@ -77,6 +78,7 @@ function App() {
 
             <Route path="/client" element={<ClientListPage />} />
             <Route path="/client/new" element={<ClientCreatePage />} />
+            <Route path="/client/:id/edit" element={<ClientEditPage />} />
             <Route path="/product" element={<ProductListPage />} />
             <Route path="/product/new" element={<ProductCreatePage />} />
             <Route path="/product/:id/edit" element={<ProductEditPage />} />
