@@ -87,6 +87,12 @@ export default function Layout() {
         showBack: true,
       };
     }
+    if (location.pathname.startsWith("/order/new/product")) {
+      return {
+        title: "Agregar producto",
+        showBack: true,
+      };
+    }
     switch (location.pathname) {
       case "/order":
         return { title: "Ventas" };

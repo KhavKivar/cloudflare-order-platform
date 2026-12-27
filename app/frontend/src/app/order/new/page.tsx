@@ -1,51 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ShoppingBag } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, Loader2, Pencil, Plus, Store } from "lucide-react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Client } from "@/features/client/api/client.schema";
 import { createOrder } from "@/features/orders/api/create-order";
 import type { OrderListItem, OrdersResponse } from "@/features/orders/api/get-orders";
 import { NewOrderClientStep } from "@/features/orders/components/new-order-client-step";
-import { NewOrderProductsStep } from "@/features/orders/components/new-order-products-step";
-import { NewOrderReviewSheet } from "@/features/orders/components/new-order-review-sheet";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
+import { recentClientsFrom } from "@/features/orders/lib/client-history";
 import { orderTotal } from "@/features/orders/lib/order-amounts";
 import { useNewOrderStore } from "@/features/orders/state/use-new-order";
 import { useOfflineStatus } from "@/hooks/use-offline";
 import { formatChileanPeso } from "@/utils/format-currency";
 
-const RECENT_CLIENTS = 6;
-const FREQUENT_PRODUCTS = 8;
-
-// Los pedidos traen el nombre del local, no el id del cliente.
-const recentClientsFrom = (orders: OrderListItem[], clients: Client[]) => {
-  const names = [...new Set(orders.map((order) => order.localName))].slice(0, RECENT_CLIENTS);
-  return names
-    .map((name) => clients.find((client) => client.localName === name))
-    .filter((client) => client !== undefined);
-};
-
-const frequentProductIdsFor = (client: Client, orders: OrderListItem[]) => {
-  const counts = new Map<number, number>();
-  for (const order of orders) {
-    if (order.localName !== client.localName) continue;
-    for (const line of order.lines) counts.set(line.productId, (counts.get(line.productId) ?? 0) + 1);
-  }
-  return [...counts]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, FREQUENT_PRODUCTS)
-    .map(([productId]) => productId);
-};
-
 export default function OrderCreatePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isOffline } = useOfflineStatus();
-  const { client, lines, setClient, setQuantity, setPrice, reset } = useNewOrderStore();
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const { client, lines, setClient, reset } = useNewOrderStore();
 
   const clientsQuery = useQuery({ queryKey: queryKeys.clients, queryFn: queryFns.clients });
   const productsQuery = useQuery({ queryKey: queryKeys.products, queryFn: queryFns.products });
@@ -55,12 +29,14 @@ export default function OrderCreatePage() {
   const products = productsQuery.data?.products ?? [];
   const orders = ordersQuery.data?.orders ?? [];
 
-  const reviewLines = lines.map((line) => {
+  const orderLines = lines.map((line) => {
     const product = products.find((p) => p.id === line.productId);
-    return { ...line, name: product?.name ?? "Producto", sellPriceClient: product?.sellPriceClient ?? 0 };
+    return {
+      ...line,
+      name: product?.name ?? "Producto",
+      buyPriceSupplier: product?.buyPriceSupplier ?? 0,
+    };
   });
-  const total = orderTotal(lines);
-  const units = lines.reduce((sum, line) => sum + line.quantity, 0);
 
   const mutation = useMutation({
     mutationFn: createOrder,
@@ -73,14 +49,14 @@ export default function OrderCreatePage() {
         localName: client?.localName ?? null,
         phone: client?.phone ?? null,
         address: client?.address ?? null,
-        lines: reviewLines.map((line) => ({
+        lines: orderLines.map((line) => ({
           lineId: 0,
           productId: line.productId,
           quantity: line.quantity,
           pricePerUnit: line.pricePerUnit,
           lineTotal: line.pricePerUnit * line.quantity,
           productName: line.name,
-          buyPriceSupplier: products.find((p) => p.id === line.productId)?.buyPriceSupplier ?? 0,
+          buyPriceSupplier: line.buyPriceSupplier,
         })),
       };
       queryClient.setQueryData<OrdersResponse>(queryKeys.orders, (old) => ({
@@ -94,12 +70,10 @@ export default function OrderCreatePage() {
     onError: () => toast.error("No se pudo crear el pedido"),
   });
 
-  const confirm = () => {
-    if (!client) return;
-    mutation.mutate({
-      clientId: Number(client.id),
-      items: lines.map(({ productId, quantity, pricePerUnit }) => ({ productId, quantity, pricePerUnit })),
-    });
+  const discard = () => {
+    if (!window.confirm("¿Descartar este pedido?")) return;
+    reset();
+    navigate("/order");
   };
 
   if (clientsQuery.isPending || productsQuery.isPending) {
@@ -128,64 +102,96 @@ export default function OrderCreatePage() {
       <NewOrderClientStep
         clients={clients}
         recentClients={recentClientsFrom(orders, clients)}
-        onSelect={setClient}
+        onSelect={(selected) => {
+          setClient(selected);
+          if (lines.length === 0) navigate("/order/new/product");
+        }}
       />
     );
   }
 
   return (
-    <div className="pb-24">
-      <NewOrderProductsStep
-        client={client}
-        products={products}
-        frequentProductIds={frequentProductIdsFor(client, orders)}
-        lines={lines}
-        onChangeClient={() => setClient(null)}
-        onQuantityChange={(product, quantity) => setQuantity(product.id, quantity, product.sellPriceClient)}
-      />
+    <div className="mx-auto max-w-2xl px-4 pt-3 pb-36">
+      <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card p-3 pl-4">
+        <Store className="h-5 w-5 shrink-0 text-primary" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">Pedido para</p>
+          <p className="break-words font-bold leading-snug">{client.localName}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setClient(null)}
+          className="h-11 shrink-0 rounded-xl px-3 text-sm font-bold text-primary active:bg-primary/10"
+        >
+          Cambiar
+        </button>
+      </div>
+
+      {orderLines.length > 0 && (
+        <div className="mt-4 divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-card">
+          {orderLines.map((line) => (
+            <button
+              key={line.productId}
+              type="button"
+              onClick={() => navigate(`/order/new/product/${line.productId}`)}
+              className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-muted/60 touch-manipulation"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block break-words font-semibold leading-snug">{line.name}</span>
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {line.quantity} × {formatChileanPeso(line.pricePerUnit)}
+                </span>
+              </span>
+              <span className="shrink-0 font-bold tabular-nums">
+                {formatChileanPeso(line.quantity * line.pricePerUnit)}
+              </span>
+              <Pencil className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => navigate("/order/new/product")}
+        className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-primary/40 bg-primary/5 text-base font-bold text-primary transition active:scale-[0.98] touch-manipulation"
+      >
+        <Plus className="h-5 w-5" />
+        {orderLines.length === 0 ? "Agregar producto" : "Agregar otro producto"}
+      </button>
+
+      <button
+        type="button"
+        onClick={discard}
+        disabled={mutation.isPending}
+        className="mt-2 h-11 w-full text-sm font-semibold text-muted-foreground active:text-destructive"
+      >
+        Descartar pedido
+      </button>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/50 bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
         <div className="mx-auto max-w-2xl">
-          {lines.length === 0 ? (
-            <p className="flex h-14 items-center justify-center gap-2 text-muted-foreground">
-              <ShoppingBag className="h-5 w-5" />
-              Toca + para agregar productos
+          <div className="mb-3 flex items-baseline justify-between px-1">
+            <span className="font-semibold text-muted-foreground">Total</span>
+            <span className="text-3xl font-black tracking-tight tabular-nums">
+              {formatChileanPeso(orderTotal(lines))}
+            </span>
+          </div>
+          {isOffline && (
+            <p className="mb-2 px-1 text-sm font-semibold text-destructive">
+              Sin conexión: no se puede guardar.
             </p>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setReviewOpen(true)}
-              className="flex h-14 w-full items-center gap-3 rounded-2xl bg-primary px-4 text-primary-foreground shadow-lg shadow-primary/25 transition active:scale-[0.98] touch-manipulation"
-            >
-              <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-primary-foreground/20 px-2 text-sm font-black tabular-nums">
-                {units}
-              </span>
-              <span className="flex-1 text-left text-base font-bold">Revisar pedido</span>
-              <span className="text-lg font-black tabular-nums">{formatChileanPeso(total)}</span>
-            </button>
           )}
+          <Button
+            onClick={() => mutation.mutate({ clientId: Number(client.id), items: lines })}
+            disabled={mutation.isPending || isOffline || lines.length === 0}
+            className="h-14 w-full rounded-2xl text-base font-bold"
+          >
+            {mutation.isPending && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
+            {mutation.isPending ? "Guardando…" : "Confirmar pedido"}
+          </Button>
         </div>
       </div>
-
-      <NewOrderReviewSheet
-        open={reviewOpen}
-        onOpenChange={setReviewOpen}
-        clientName={client.localName}
-        lines={reviewLines}
-        onQuantityChange={(productId, quantity) => {
-          if (quantity <= 0 && lines.length === 1) setReviewOpen(false);
-          setQuantity(productId, quantity, 0);
-        }}
-        onPriceChange={setPrice}
-        onConfirm={confirm}
-        onDiscard={() => {
-          if (!window.confirm("¿Descartar este pedido?")) return;
-          setReviewOpen(false);
-          reset();
-        }}
-        isSaving={mutation.isPending}
-        isOffline={isOffline}
-      />
     </div>
   );
 }
