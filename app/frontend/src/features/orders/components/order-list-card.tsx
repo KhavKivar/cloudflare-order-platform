@@ -10,15 +10,12 @@ import {
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
 
-const VISIBLE_LINES = 4;
-
 type Props = {
   order: OrderListItem;
   onOpen: () => void;
 };
 
 export function OrderListCard({ order, onOpen }: Props) {
-  const hiddenLines = order.lines.length - VISIBLE_LINES;
   const isCancelled = order.status === "cancelled";
 
   return (
@@ -69,21 +66,24 @@ export function OrderListCard({ order, onOpen }: Props) {
       </div>
 
       <ul className="mt-3 space-y-1.5 border-t border-border/40 pt-3">
-        {order.lines.slice(0, VISIBLE_LINES).map((line) => (
-          <li key={line.lineId} className="flex gap-2 text-sm">
+        {order.lines.map((line) => (
+          <li key={`${line.lineId}-${line.productId}`} className="flex gap-2 text-sm">
             <span className="w-10 shrink-0 font-bold tabular-nums text-foreground">
               {line.quantity}×
             </span>
-            <span className="min-w-0 flex-1 break-words text-foreground/80">
-              {line.productName ?? "Producto"}
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-foreground/80">
+                {line.productName ?? "Producto"}
+              </span>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {formatChileanPeso(line.pricePerUnit)} c/u
+              </span>
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums text-foreground">
+              {formatChileanPeso(line.pricePerUnit * line.quantity)}
             </span>
           </li>
         ))}
-        {hiddenLines > 0 && (
-          <li className="pl-12 text-xs font-semibold text-muted-foreground">
-            +{hiddenLines} {hiddenLines === 1 ? "producto más" : "productos más"}
-          </li>
-        )}
       </ul>
 
       <div className="mt-3 flex items-center justify-between">
