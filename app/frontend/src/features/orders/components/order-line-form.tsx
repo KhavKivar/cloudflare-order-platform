@@ -30,9 +30,7 @@ export function OrderLineForm({
   onRemove,
 }: Props) {
   const [quantityText, setQuantityText] = useState(line ? String(line.quantity) : "");
-  const [priceText, setPriceText] = useState(
-    String(line?.pricePerUnit ?? lastPurchase?.pricePerUnit ?? product.sellPriceClient),
-  );
+  const [priceText, setPriceText] = useState(String(line?.pricePerUnit ?? product.sellPriceClient));
 
   const quantity = Number(quantityText);
   const pricePerUnit = Number(priceText);
