@@ -7,10 +7,11 @@ import Home from "./home/page";
 import Layout from "./layout";
 
 import OrderEditPage from "./order/edit/page";
-import EditSelectProductPage from "./order/edit/select-product/page";
+import EditOrderLayout from "./order/edit/layout";
 import OrderCreatePage from "./order/new/page";
-import NewOrderAmountPage from "./order/new/product/amount/page";
-import NewOrderProductPage from "./order/new/product/page";
+import OrderAmountPage from "./order/form/product/amount/page";
+import OrderProductPage from "./order/form/product/page";
+import NewOrderLayout from "./order/new/layout";
 import OrderListPage from "./order/page";
 import ProductListPage from "./product/page";
 import ProductCreatePage from "./product/new/page";
@@ -63,11 +64,16 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/stats" element={<StatsPage />} />
             <Route path="/order" element={<OrderListPage />} />
-            <Route path="/order/new" element={<OrderCreatePage />} />
-            <Route path="/order/new/product" element={<NewOrderProductPage />} />
-            <Route path="/order/new/product/:productId" element={<NewOrderAmountPage />} />
-            <Route path="/order/:id/edit" element={<OrderEditPage />} />
-            <Route path="/order/:id/edit/select-product" element={<EditSelectProductPage />} />
+            <Route path="/order/new" element={<NewOrderLayout />}>
+              <Route index element={<OrderCreatePage />} />
+              <Route path="product" element={<OrderProductPage />} />
+              <Route path="product/:productId" element={<OrderAmountPage />} />
+            </Route>
+            <Route path="/order/:id/edit" element={<EditOrderLayout />}>
+              <Route index element={<OrderEditPage />} />
+              <Route path="product" element={<OrderProductPage />} />
+              <Route path="product/:productId" element={<OrderAmountPage />} />
+            </Route>
 
             <Route path="/client" element={<ClientListPage />} />
             <Route path="/client/new" element={<ClientCreatePage />} />

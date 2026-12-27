@@ -1,38 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 
 import { SearchField } from "@/components/search-field/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProductList } from "@/features/orders/components/product-list";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
 import { frequentProductIdsFor } from "@/features/orders/lib/client-history";
-import { useNewOrderStore } from "@/features/orders/state/use-new-order";
+import { orderFormPath, useOrderForm } from "@/features/orders/state/order-form-context";
 import type { Product } from "@/features/products/api/product.schema";
-import { formatChileanPeso } from "@/utils/format-currency";
 import { matchesSearch } from "@/utils/search";
 
-export default function NewOrderProductPage() {
+export default function OrderProductPage() {
   const navigate = useNavigate();
-  const client = useNewOrderStore((state) => state.client);
+  const { orderId, localName, lines } = useOrderForm();
   const [search, setSearch] = useState("");
 
   const productsQuery = useQuery({ queryKey: queryKeys.products, queryFn: queryFns.products });
   const ordersQuery = useQuery({ queryKey: queryKeys.orders, queryFn: queryFns.orders });
 
-  if (!client) return <Navigate to="/order/new" replace />;
+  if (localName === null) return <Navigate to={orderFormPath(orderId)} replace />;
 
   const products = productsQuery.data?.products ?? [];
   const isSearching = search.trim() !== "";
   const matches = products
     .filter((product) => matchesSearch(search, product.name))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
-  const frequent = frequentProductIdsFor(client, ordersQuery.data?.orders ?? [])
+  const frequent = frequentProductIdsFor(localName, ordersQuery.data?.orders ?? [])
     .map((id) => products.find((product) => product.id === id))
     .filter((product) => product !== undefined);
 
   const openProduct = (product: Product) =>
-    navigate(`/order/new/product/${product.id}`, { state: { fromCatalog: true } });
+    navigate(`${orderFormPath(orderId)}/product/${product.id}`, { state: { fromCatalog: true } });
 
   return (
     <div>
@@ -52,14 +51,16 @@ export default function NewOrderProductPage() {
         )}
         {!isSearching && (
           <ProductList
-            title={`${client.localName} pide seguido`}
+            title={`${localName} pide seguido`}
             products={frequent}
+            lines={lines}
             onSelect={openProduct}
           />
         )}
         <ProductList
           title={isSearching ? undefined : "Todos los productos"}
           products={matches}
+          lines={lines}
           onSelect={openProduct}
         />
         {isSearching && matches.length === 0 && (
@@ -67,49 +68,5 @@ export default function NewOrderProductPage() {
         )}
       </div>
     </div>
-  );
-}
-
-function ProductList({
-  title,
-  products,
-  onSelect,
-}: {
-  title?: string;
-  products: Product[];
-  onSelect: (product: Product) => void;
-}) {
-  const lines = useNewOrderStore((state) => state.lines);
-  if (products.length === 0) return null;
-  return (
-    <section className="mt-4">
-      {title && <h2 className="mb-2 px-1 text-sm font-bold text-muted-foreground">{title}</h2>}
-      <div className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-card">
-        {products.map((product) => {
-          const line = lines.find((l) => l.productId === product.id);
-          return (
-            <button
-              key={product.id}
-              type="button"
-              onClick={() => onSelect(product)}
-              className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-muted/60 touch-manipulation"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block break-words font-semibold leading-snug">{product.name}</span>
-                <span className="text-sm text-muted-foreground tabular-nums">
-                  {formatChileanPeso(product.sellPriceClient)}
-                </span>
-              </span>
-              {line && (
-                <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary tabular-nums">
-                  {line.quantity} en el pedido
-                </span>
-              )}
-              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground/40" />
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }

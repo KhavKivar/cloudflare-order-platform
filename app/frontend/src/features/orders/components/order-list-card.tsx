@@ -1,9 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Copy, Loader2, Pencil } from "lucide-react";
+import { Copy, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
+import { CardAction } from "@/components/card-action";
+import { LineRow } from "@/components/line-row";
+import { StatusOptions, StatusToggle } from "@/components/status-picker";
 import type { OrderListItem } from "@/features/orders/api/get-orders";
 import { type OrderStatus, updateOrderStatus } from "@/features/orders/api/update-order-status";
 import { DeleteOrderButton } from "@/features/orders/components/delete-order-button";
@@ -16,11 +19,7 @@ import {
   SELECTABLE_ORDER_STATUSES,
 } from "@/features/orders/lib/order-status";
 import { useOfflineStatus } from "@/hooks/use-offline";
-import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-
-const ACTION_CLASS =
-  "flex h-12 flex-1 items-center justify-center gap-2 text-sm font-bold text-primary touch-manipulation active:bg-muted";
 
 export function OrderListCard({ order }: { order: OrderListItem }) {
   const navigate = useNavigate();
@@ -54,66 +53,36 @@ export function OrderListCard({ order }: { order: OrderListItem }) {
               {order.purchaseOrderId && ` · OC #${order.purchaseOrderId}`}
             </p>
           </div>
-          <button
-            type="button"
-            aria-expanded={isPicking}
-            aria-label={`Estado: ${ORDER_STATUS_LABELS[order.status]}. Cambiar`}
-            disabled={isPending}
-            onClick={() => setIsPicking(!isPicking)}
-            className={cn(
-              "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold touch-manipulation active:opacity-70",
-              ORDER_STATUS_STYLES[order.status],
-            )}
-          >
-            {ORDER_STATUS_LABELS[order.status]}
-            {isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <ChevronDown className={cn("size-4 transition-transform", isPicking && "rotate-180")} />
-            )}
-          </button>
+          <StatusToggle
+            label={ORDER_STATUS_LABELS[order.status]}
+            className={ORDER_STATUS_STYLES[order.status]}
+            isOpen={isPicking}
+            isUpdating={isPending}
+            onToggle={() => setIsPicking(!isPicking)}
+          />
         </div>
 
         {isPicking && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {SELECTABLE_ORDER_STATUSES.map((status) => (
-              <button
-                key={status}
-                type="button"
-                aria-pressed={status === order.status}
-                disabled={isOffline || isPending || status === order.status}
-                onClick={() => mutate(status)}
-                className={cn(
-                  "h-11 rounded-xl border text-sm font-bold touch-manipulation",
-                  status === order.status
-                    ? cn("border-transparent", ORDER_STATUS_STYLES[status])
-                    : "border-border bg-card active:bg-muted disabled:opacity-50",
-                )}
-              >
-                {ORDER_STATUS_LABELS[status]}
-              </button>
-            ))}
+          <div className="mt-3">
+            <StatusOptions
+              statuses={SELECTABLE_ORDER_STATUSES}
+              labels={ORDER_STATUS_LABELS}
+              styles={ORDER_STATUS_STYLES}
+              current={order.status}
+              disabled={isOffline || isPending}
+              onSelect={mutate}
+            />
           </div>
         )}
 
         <ul className="mt-3 divide-y divide-border/40 border-y border-border/40">
           {order.lines.map((line) => (
-            <li
+            <LineRow
               key={`${line.lineId}-${line.productId}`}
-              className="flex items-start justify-between gap-3 py-2"
-            >
-              <div className="min-w-0">
-                <p className="break-words text-base font-semibold leading-snug">
-                  {line.productName ?? "Producto"}
-                </p>
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {line.quantity} un × {formatChileanPeso(line.pricePerUnit)}
-                </p>
-              </div>
-              <span className="shrink-0 text-base font-bold tabular-nums">
-                {formatChileanPeso(line.pricePerUnit * line.quantity)}
-              </span>
-            </li>
+              name={line.productName ?? "Producto"}
+              detail={`${line.quantity} un × ${formatChileanPeso(line.pricePerUnit)}`}
+              amount={formatChileanPeso(line.pricePerUnit * line.quantity)}
+            />
           ))}
         </ul>
 
@@ -131,18 +100,12 @@ export function OrderListCard({ order }: { order: OrderListItem }) {
       </div>
 
       <div className="flex divide-x divide-border/60 border-t border-border/60">
-        <button type="button" onClick={() => copyOrder(order)} className={ACTION_CLASS}>
-          <Copy className="size-4" />
-          Copiar
-        </button>
-        <button
-          type="button"
+        <CardAction icon={Copy} label="Copiar" onClick={() => copyOrder(order)} />
+        <CardAction
+          icon={Pencil}
+          label="Editar"
           onClick={() => navigate(`/order/${order.orderId}/edit`)}
-          className={ACTION_CLASS}
-        >
-          <Pencil className="size-4" />
-          Editar
-        </button>
+        />
         {/* La API no deja borrar un pedido que ya está en una orden de compra. */}
         {!order.purchaseOrderId && <DeleteOrderButton orderId={order.orderId} />}
       </div>

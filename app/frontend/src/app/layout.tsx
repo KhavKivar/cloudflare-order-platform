@@ -44,6 +44,12 @@ export default function Layout() {
   }, [location.key]);
 
   const navbarConfig = useMemo<NavbarConfig>(() => {
+    if (/^\/order\/(new|\d+\/edit)\/product/.test(location.pathname)) {
+      return {
+        title: "Agregar producto",
+        showBack: true,
+      };
+    }
     if (
       location.pathname.startsWith("/product/") &&
       location.pathname.endsWith("/edit")
@@ -77,19 +83,13 @@ export default function Layout() {
       !location.pathname.startsWith("/purchase-order/new")
     ) {
       return {
-        title: "Detalle orden de compra",
+        title: "Orden de compra",
         showBack: true,
       };
     }
     if (location.pathname.startsWith("/purchase-order/new")) {
       return {
         title: "Orden de compra",
-        showBack: true,
-      };
-    }
-    if (location.pathname.startsWith("/order/new/product")) {
-      return {
-        title: "Agregar producto",
         showBack: true,
       };
     }

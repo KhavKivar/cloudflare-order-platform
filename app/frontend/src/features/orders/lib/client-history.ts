@@ -6,8 +6,8 @@ import type { OrderListItem } from "@/features/orders/api/get-orders";
 const RECENT_CLIENTS = 6;
 const FREQUENT_PRODUCTS = 8;
 
-const ordersOf = (client: Client, orders: OrderListItem[]) =>
-  orders.filter((order) => order.localName === client.localName && order.status !== "cancelled");
+const ordersOf = (localName: string, orders: OrderListItem[]) =>
+  orders.filter((order) => order.localName === localName && order.status !== "cancelled");
 
 export const recentClientsFrom = (orders: OrderListItem[], clients: Client[]) =>
   [...new Set(orders.map((order) => order.localName))]
@@ -15,9 +15,9 @@ export const recentClientsFrom = (orders: OrderListItem[], clients: Client[]) =>
     .map((name) => clients.find((client) => client.localName === name))
     .filter((client) => client !== undefined);
 
-export const frequentProductIdsFor = (client: Client, orders: OrderListItem[]) => {
+export const frequentProductIdsFor = (localName: string, orders: OrderListItem[]) => {
   const counts = new Map<number, number>();
-  for (const line of ordersOf(client, orders).flatMap((order) => order.lines)) {
+  for (const line of ordersOf(localName, orders).flatMap((order) => order.lines)) {
     counts.set(line.productId, (counts.get(line.productId) ?? 0) + 1);
   }
   return [...counts]
@@ -26,7 +26,7 @@ export const frequentProductIdsFor = (client: Client, orders: OrderListItem[]) =
     .map(([productId]) => productId);
 };
 
-export const lastPurchaseOf = (productId: number, client: Client, orders: OrderListItem[]) =>
-  ordersOf(client, orders)
+export const lastPurchaseOf = (productId: number, localName: string, orders: OrderListItem[]) =>
+  ordersOf(localName, orders)
     .flatMap((order) => order.lines)
     .find((line) => line.productId === productId);

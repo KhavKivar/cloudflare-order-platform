@@ -1,22 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertCircle,
-  Calendar,
-  ChevronDown,
-  Copy,
-  Loader2,
-  Package,
-  Pencil,
-  Save,
-  ShoppingBasket,
-  Store,
-} from "lucide-react";
+import { AlertCircle, Copy, Loader2, Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { useOfflineStatus } from "@/hooks/use-offline";
 
+import { BottomBar } from "@/components/bottom-bar";
+import { CardAction } from "@/components/card-action";
+import { LineRow } from "@/components/line-row";
+import { StatusOptions } from "@/components/status-picker";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getOrdersAvailable } from "@/features/orders/api/get-order-availables";
 import {
   type OrderListItem,
@@ -25,6 +19,10 @@ import {
 import { type PurchaseOrderDetail } from "@/features/purchase-orders/api/get-purchase-order";
 import { type PurchaseOrdersResponse } from "@/features/purchase-orders/api/get-purchase-orders";
 import OrderCard from "@/features/orders/components/OrderCard";
+import { queryKeys } from "@/features/orders/config/constants";
+import { orderTotal } from "@/features/orders/lib/order-amounts";
+import { PurchaseOrderStatusControl } from "@/features/purchase-orders/components/purchase-order-status-control";
+import { SupplierSummaryCard } from "@/features/purchase-orders/components/supplier-summary-card";
 import { updatePurchaseOrder } from "@/features/purchase-orders/api/update-purchase-order";
 import {
   updatePurchaseOrderStatus,
@@ -33,22 +31,12 @@ import {
 import { purchaseOrderKeys, purchaseOrderFns } from "@/features/purchase-orders/config/constants";
 import { cn } from "@/lib/utils";
 import { formatChileanPeso } from "@/utils/format-currency";
-import { formatCopyLine, formatQuantityFor200ml } from "@/features/purchase-orders/lib/quantity-format";
-
-const STATUS_CONFIG: Record<string, { label: string; style: string }> = {
-  pending:   { label: "Pendiente", style: "bg-amber-500/20 text-amber-400 border border-amber-500/20" },
-  received:  { label: "Recibido",  style: "bg-blue-500/10 text-blue-400 border border-blue-500/20" },
-  paid:      { label: "Pagado",    style: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" },
-  cancelled: { label: "Cancelado", style: "bg-muted text-muted-foreground border border-border" },
-};
-
-const SWITCHABLE_STATUSES = new Set(["pending", "received", "paid"]);
-
-const SEGMENTED_OPTIONS: { value: PurchaseOrderStatus; label: string; activeClass: string }[] = [
-  { value: "pending",  label: "Pendiente", activeClass: "bg-warning/15 text-warning border-warning/20" },
-  { value: "received", label: "Recibido",  activeClass: "bg-primary/10 text-primary border-primary/20" },
-  { value: "paid",     label: "Pagado",    activeClass: "bg-emerald/10 text-emerald border-emerald/20" },
-];
+import {
+  PURCHASE_ORDER_STATUS_LABELS,
+  PURCHASE_ORDER_STATUS_STYLES,
+  SELECTABLE_PURCHASE_ORDER_STATUSES,
+} from "@/features/purchase-orders/lib/purchase-order-status";
+import { formatCopyLine } from "@/features/purchase-orders/lib/quantity-format";
 
 // --- TYPES & HELPERS ---
 
@@ -257,6 +245,7 @@ export default function PurchaseOrderDetailPage() {
     },
     onSuccess: () => {
       toast.success("Orden actualizada correctamente");
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(purchaseOrderId) });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
       setIsEditing(false);
@@ -373,383 +362,215 @@ export default function PurchaseOrderDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="mx-auto w-full max-w-lg px-4 pt-5 pb-36 flex flex-col gap-4">
+    <div className={cn("mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-4", isEditing ? "pb-24" : "pb-4")}>
+      {isPending && (
+        <>
+          <Skeleton className="h-32 w-full rounded-2xl" />
+          <Skeleton className="h-64 w-full rounded-2xl" />
+        </>
+      )}
 
-        {/* LOADING */}
-        {isPending && (
-          <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-            <div className="size-10 animate-spin rounded-full border-4 border-border border-t-primary mb-4" />
-            <p className="font-bold text-sm">Cargando orden...</p>
-          </div>
-        )}
+      {error && (
+        <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-6 text-center">
+          <p className="font-bold text-destructive">No se pudo cargar la orden</p>
+          <Button
+            variant="outline"
+            className="mt-4 h-11 rounded-xl font-bold"
+            onClick={() => window.location.reload()}
+          >
+            Reintentar
+          </Button>
+        </div>
+      )}
 
-        {/* ERROR */}
-        {error && (
-          <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-8 text-center mt-8">
-            <AlertCircle className="mx-auto size-8 text-destructive/60 mb-3" />
-            <p className="font-bold text-destructive">Error al cargar la orden</p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-4"
-              onClick={() => window.location.reload()}
-            >
-              Reintentar
-            </Button>
-          </div>
-        )}
-
-        {purchaseOrder && (
-          <>
-            {/* HEADER CARD */}
-            <div className="rounded-2xl border border-border/50 bg-card shadow-sm p-4 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/10 border border-amber-500/20">
-                  <Package className="h-5 w-5 text-amber-400" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-xl font-black tracking-tight text-foreground leading-none">
-                      Orden #{purchaseOrder.purchaseOrderId}
-                    </h1>
-                    {SWITCHABLE_STATUSES.has(purchaseOrder.status) ? (
-                      <button
-                        className={cn(
-                          "flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-wider transition-opacity",
-                          STATUS_CONFIG[purchaseOrder.status]?.style ?? STATUS_CONFIG.pending.style,
-                          updateStatusMutation.isPending && "opacity-50",
-                        )}
-                        onClick={() => setShowStatusStrip((v) => !v)}
-                      >
-                        {STATUS_CONFIG[purchaseOrder.status]?.label ?? "Pendiente"}
-                        <ChevronDown className={cn("h-2.5 w-2.5 transition-transform", showStatusStrip && "rotate-180")} />
-                      </button>
-                    ) : (
-                      <span className={cn(
-                        "rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-wider",
-                        STATUS_CONFIG[purchaseOrder.status]?.style ?? STATUS_CONFIG.pending.style,
-                      )}>
-                        {STATUS_CONFIG[purchaseOrder.status]?.label ?? "Pendiente"}
-                      </span>
-                    )}
-                  </div>
-                  {showStatusStrip && (
-                    <div className="flex gap-1.5 mt-2 rounded-xl border border-border/30 bg-background p-1.5">
-                      {SEGMENTED_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          disabled={isOffline || updateStatusMutation.isPending}
-                          title={isOffline ? "Sin conexión" : undefined}
-                          onClick={() => {
-                            if (isOffline) {
-                              toast.error("Esta acción requiere conexión a internet");
-                              return;
-                            }
-                            updateStatusMutation.mutate(opt.value);
-                          }}
-                          className={cn(
-                            "flex-1 rounded-lg py-2 text-xs font-bold uppercase tracking-wider transition-all border",
-                            purchaseOrder.status === opt.value
-                              ? opt.activeClass
-                              : "border-transparent text-muted-foreground/50 hover:bg-muted/60 hover:text-foreground",
-                            updateStatusMutation.isPending && "opacity-50 cursor-not-allowed",
-                          )}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1.5 mt-0.5 text-sm text-muted-foreground/70">
-                    <Calendar className="h-3 w-3" />
-                    <span>
-                      {new Date(purchaseOrder.createdAt).toLocaleDateString("es-CL", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                {!isEditing && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleStartEdit}
-                    className="h-9 rounded-xl border border-border/50 text-muted-foreground/70 hover:text-foreground hover:bg-muted/60 gap-1.5"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Modificar
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* COPY DETAILS — after order, before consolidado */}
-            <Button
-              variant="outline"
-              onClick={handleCopy}
-              className="w-full rounded-xl bg-card border-border/50 shadow-sm gap-2 font-bold hover:bg-card/80"
-            >
-              <Copy className="h-4 w-4" />
-              Copiar detalles
-            </Button>
-
-            {!isEditing && purchasePriceDifferences.length > 0 && (
-              <div className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black text-amber-700 dark:text-amber-400">
-                    Hay productos con distintos precios de compra
-                  </p>
-                  <p className="mt-1 text-xs font-medium leading-relaxed text-foreground/80">
-                    Define el precio que se usará en este consolidado. Este cambio solo se aplica en esta pantalla.
-                  </p>
-                  <div className="mt-3 flex flex-col gap-3">
-                    {purchasePriceDifferences.map((product) => {
-                      const currentPrice = consolidated.find(
-                        (line) => line.productId === product.productId,
-                      )?.buyPriceSupplier;
-
-                      return (
-                        <label key={product.productId} className="flex flex-col gap-1.5">
-                          <span className="text-xs leading-relaxed text-foreground">
-                            <span className="font-black">{product.productName}:</span>{" "}
-                            <span className="font-bold text-foreground/80">
-                              {product.prices.map(formatChileanPeso).join(" y ")}
-                            </span>
-                          </span>
-                          <div className="flex items-center rounded-lg border border-amber-500/25 bg-background/80 focus-within:border-amber-500/50 focus-within:ring-1 focus-within:ring-amber-500/20">
-                            <span className="pl-3 text-sm font-bold text-muted-foreground">$</span>
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              inputMode="numeric"
-                              aria-label={`Precio de compra de ${product.productName}`}
-                              value={purchasePriceOverrides[product.productId] ?? String(currentPrice ?? "")}
-                              onChange={(event) => setPurchasePriceOverrides((current) => ({
-                                ...current,
-                                [product.productId]: event.target.value,
-                              }))}
-                              className="h-10 w-full bg-transparent px-2 text-sm font-bold text-foreground outline-none"
-                            />
-                          </div>
-                        </label>
-                      );
+      {purchaseOrder && (
+        <>
+          <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+            <div className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="text-xl font-black leading-snug">Orden #{purchaseOrder.purchaseOrderId}</h1>
+                  <p className="text-sm text-muted-foreground">
+                    {new Date(purchaseOrder.createdAt).toLocaleDateString("es-CL", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
                     })}
-                  </div>
+                  </p>
                 </div>
+                <PurchaseOrderStatusControl
+                  status={purchaseOrder.status}
+                  isOpen={showStatusStrip}
+                  isUpdating={updateStatusMutation.isPending}
+                  onToggle={() => setShowStatusStrip((v) => !v)}
+                />
               </div>
-            )}
-
-            {/* CONSOLIDATED CARD */}
-            <div className="rounded-2xl border border-border/60 bg-card shadow-sm overflow-hidden">
-              <div className="flex items-center gap-2.5 px-5 py-4 border-b border-border/30">
-                <ShoppingBasket className="h-4 w-4 text-amber-400" />
-                <h3 className="text-base font-black text-foreground">Consolidado</h3>
-                <span className="ml-auto text-xs font-medium text-muted-foreground/60">
-                  Total a pedir al proveedor
-                </span>
-              </div>
-
-              {displayLines.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 text-muted-foreground/30">
-                  <Package className="size-8 mb-2" />
-                  <p className="text-sm font-bold">Sin productos</p>
-                </div>
-              ) : (
-                <div className="divide-y divide-border/20">
-                  {displayLines.map((line) => (
-                    <div
-                      key={line.productId}
-                      className="flex items-center justify-between px-5 py-3.5"
-                    >
-                      <div className="flex flex-col gap-0.5 flex-1 min-w-0 pr-4">
-                        <p className="font-bold text-base text-foreground truncate">
-                          {line.productName}
-                        </p>
-                        <p className="text-xs text-muted-foreground/70">
-                          {formatQuantityFor200ml(line.quantity, line.batchSize, line.sizeMl, line.productName) ?? `${line.quantity} unidades`} × {formatChileanPeso(line.buyPriceSupplier)}
-                        </p>
-                      </div>
-                      <span className="font-black text-base text-foreground shrink-0">
-                        {formatChileanPeso(line.buyPriceSupplier * line.quantity)}
-                      </span>
-                    </div>
-                  ))}
+              {showStatusStrip && (
+                <div className="mt-3">
+                  <StatusOptions
+                    statuses={SELECTABLE_PURCHASE_ORDER_STATUSES}
+                    labels={PURCHASE_ORDER_STATUS_LABELS}
+                    styles={PURCHASE_ORDER_STATUS_STYLES}
+                    current={purchaseOrder.status}
+                    disabled={isOffline || updateStatusMutation.isPending}
+                    onSelect={(status) => updateStatusMutation.mutate(status)}
+                  />
                 </div>
               )}
-
-              <div className="px-5 py-4 border-t border-border/30 bg-muted/20 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/70">
-                    Total Estimado
-                  </p>
-                  <p className="text-3xl font-black text-foreground tracking-tighter mt-0.5">
-                    {formatChileanPeso(displayTotal)}
-                  </p>
-                </div>
-                <span className="text-sm font-medium text-muted-foreground/60">
-                  {displayLines.length} {displayLines.length === 1 ? "producto" : "productos"}
-                </span>
-              </div>
             </div>
+            <div className="flex divide-x divide-border/60 border-t border-border/60">
+              <CardAction icon={Copy} label="Copiar detalles" onClick={handleCopy} />
+              {!isEditing && <CardAction icon={Pencil} label="Modificar" onClick={handleStartEdit} />}
+            </div>
+          </section>
 
-            {/* INCLUDED ORDERS — view mode */}
-            {!isEditing && (
-              <section className="flex flex-col gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground/70 px-1">
-                  Pedidos Incluidos ({purchaseOrder.orders.length})
-                </h3>
+          {!isEditing && purchasePriceDifferences.length > 0 && (
+            <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+              <h2 className="flex items-start gap-2 text-base font-black text-amber-800 dark:text-amber-400">
+                <AlertCircle className="mt-0.5 size-5 shrink-0" />
+                Hay productos con distintos precios de compra
+              </h2>
+              <p className="mt-1 text-sm text-foreground/80">
+                Define el precio que se usará en este consolidado. Este cambio solo se aplica en esta pantalla.
+              </p>
+              <div className="mt-4 flex flex-col gap-4">
+                {purchasePriceDifferences.map((product) => {
+                  const currentPrice = consolidated.find(
+                    (line) => line.productId === product.productId,
+                  )?.buyPriceSupplier;
+                  return (
+                    <label key={product.productId} className="block">
+                      <span className="block text-sm">
+                        <span className="font-bold">{product.productName}:</span>{" "}
+                        {product.prices.map(formatChileanPeso).join(" y ")}
+                      </span>
+                      <span className="mt-1.5 flex h-12 items-center rounded-xl border border-amber-500/30 bg-card px-4 focus-within:border-amber-500">
+                        <span className="text-muted-foreground">$</span>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          inputMode="numeric"
+                          aria-label={`Precio de compra de ${product.productName}`}
+                          value={purchasePriceOverrides[product.productId] ?? String(currentPrice ?? "")}
+                          onChange={(event) =>
+                            setPurchasePriceOverrides((current) => ({
+                              ...current,
+                              [product.productId]: event.target.value,
+                            }))
+                          }
+                          className="h-full min-w-0 flex-1 bg-transparent pl-2 text-base font-bold tabular-nums outline-none"
+                        />
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
-                {purchaseOrder.orders.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 border border-dashed border-border/30 rounded-2xl text-muted-foreground/30">
-                    <Store className="size-7 mb-2" />
-                    <p className="text-sm font-bold">Sin pedidos asociados</p>
-                  </div>
-                ) : (
-                  purchaseOrder.orders.map((order) => {
-                    const orderTotal = order.lines.reduce(
-                      (acc, l) => acc + l.pricePerUnit * l.quantity,
-                      0,
-                    );
-                    return (
-                      <div
-                        key={order.orderId}
-                        className="rounded-xl border border-border/40 bg-card shadow-sm p-4"
-                      >
-                        <div className="flex items-center justify-between mb-2.5">
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60">
-                              Pedido #{order.orderId}
-                            </p>
-                            <p className="font-bold text-base text-foreground">
-                              {order.localName || "Cliente"}
-                            </p>
-                          </div>
-                          <span className="font-black text-base text-foreground">
-                            {formatChileanPeso(orderTotal)}
-                          </span>
-                        </div>
-                        <div className="divide-y divide-border/20 mt-1">
-                          {order.lines.map((line, idx) => (
-                            <div key={idx} className="flex items-center justify-between gap-3 py-2 text-sm">
-                              <span className="text-muted-foreground/70 truncate flex-1 pr-3">
-                                {line.quantity}x {line.productName}
-                              </span>
-                              <span className="shrink-0 text-right text-xs text-foreground/80">
-                                <span className="block">
-                                  <span className="font-medium text-foreground/80">
-                                    {formatChileanPeso(line.buyPriceSupplier)}
-                                  </span>{" "}
-                                  compra
-                                </span>
-                                <span className="block">
-                                  <span className="font-medium text-foreground/80">
-                                    {formatChileanPeso(line.pricePerUnit)}
-                                  </span>{" "}
-                                  venta
-                                </span>
-                              </span>
-                            </div>
-                          ))}
-                        </div>
+          <SupplierSummaryCard lines={displayLines} total={displayTotal} />
+
+          {!isEditing && (
+            <section>
+              <h2 className="mb-2 px-1 text-sm font-bold text-muted-foreground">
+                Pedidos incluidos ({purchaseOrder.orders.length})
+              </h2>
+              {purchaseOrder.orders.length === 0 && (
+                <p className="rounded-2xl border border-dashed border-border py-10 text-center text-muted-foreground">
+                  Sin pedidos asociados
+                </p>
+              )}
+              <div className="flex flex-col gap-3">
+                {purchaseOrder.orders.map((order) => (
+                  <article
+                    key={order.orderId}
+                    className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words text-base font-black leading-snug">
+                          {order.localName || "Cliente"}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">Pedido #{order.orderId}</p>
                       </div>
-                    );
-                  })
-                )}
-              </section>
-            )}
+                      <span className="shrink-0 text-base font-black tabular-nums">
+                        {formatChileanPeso(orderTotal(order.lines))}
+                      </span>
+                    </div>
+                    <ul className="mt-3 divide-y divide-border/40 border-t border-border/40">
+                      {order.lines.map((line) => (
+                        <LineRow
+                          key={line.lineId}
+                          name={line.productName ?? "Producto"}
+                          detail={`${line.quantity} un`}
+                          amount={
+                            <span className="block text-sm font-normal text-muted-foreground">
+                              <span className="block">Compra {formatChileanPeso(line.buyPriceSupplier)}</span>
+                              <span className="block font-bold text-foreground">
+                                Venta {formatChileanPeso(line.pricePerUnit)}
+                              </span>
+                            </span>
+                          }
+                        />
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
 
-            {/* EDIT MODE — order selection */}
-            {isEditing && (
-              <section className="flex flex-col gap-3">
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground/70 px-1 mb-1">
-                    Seleccioná los pedidos a incluir
-                  </h3>
-                  <p className="text-sm text-muted-foreground/60 px-1">
-                    Tocá una tarjeta para incluirla o excluirla
-                  </p>
-                </div>
-
-                {ordersPending && (
-                  <div className="flex items-center justify-center py-12 text-muted-foreground/40">
-                    <Loader2 className="h-6 w-6 animate-spin mr-2" />
-                    <span className="text-sm font-bold">Cargando pedidos...</span>
-                  </div>
-                )}
-
+          {isEditing && (
+            <section>
+              <h2 className="px-1 text-lg font-black">Pedidos a incluir</h2>
+              <p className="mb-3 px-1 text-sm text-muted-foreground">
+                Toca una tarjeta para incluirla o excluirla.
+              </p>
+              <div className="flex flex-col gap-3">
+                {ordersPending &&
+                  [0, 1].map((i) => <Skeleton key={i} className="h-48 w-full rounded-2xl" />)}
                 {ordersError && (
-                  <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-6 text-center text-destructive text-sm font-bold">
-                    Error cargando pedidos disponibles
-                  </div>
+                  <p className="rounded-2xl border border-destructive/20 bg-destructive/5 p-6 text-center font-bold text-destructive">
+                    No se pudieron cargar los pedidos disponibles
+                  </p>
                 )}
-
                 {!ordersPending && !ordersError && ordersData?.orders.length === 0 && (
-                  <div className="flex flex-col items-center justify-center py-10 border border-dashed border-border/30 rounded-2xl text-muted-foreground/30">
-                    <Package className="size-7 mb-2" />
-                    <p className="text-sm font-bold">No hay pedidos disponibles</p>
-                  </div>
+                  <p className="rounded-2xl border border-dashed border-border py-10 text-center text-muted-foreground">
+                    No hay pedidos disponibles
+                  </p>
                 )}
-
                 {ordersData?.orders.map((order) => (
                   <OrderCard
                     key={order.orderId}
-                    id={order.orderId}
-                    localName={order.localName ?? "Cliente Local"}
-                    status={order.status}
-                    createdAt={order.createdAt}
-                    items={order.lines.map((i) => ({
-                      name: i.productName ?? "Item",
-                      quantity: i.quantity,
-                      pricePerUnit: i.pricePerUnit,
-                      buyPriceSupplier: i.buyPriceSupplier,
-                    }))}
+                    order={order}
                     isSelected={effectiveSelectedOrderIds.includes(order.orderId)}
-                    onClick={() => handleToggleOrder(order)}
+                    onToggle={() => handleToggleOrder(order)}
                   />
                 ))}
-              </section>
-            )}
-          </>
-        )}
-      </div>
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
-      {/* STICKY FOOTER — edit mode only */}
       {isEditing && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 px-4 pb-6 pt-10 bg-gradient-to-t from-background via-background/95 to-transparent">
-          <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
-            <div className="flex flex-col shrink-0">
-              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground/70">
-                Seleccionados
-              </span>
-              <span className="text-2xl font-black text-foreground leading-tight">
-                {effectiveSelectedOrderIds.length} {effectiveSelectedOrderIds.length === 1 ? "Pedido" : "Pedidos"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-<Button
-                  onClick={handleSaveChanges}
-                  disabled={isOffline || selectedOrderIds.length === 0 || updateMutation.isPending}
-                  title={isOffline ? "Sin conexión" : undefined}
-                  className="h-10 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-lg shadow-primary/20 disabled:opacity-40 gap-1.5"
-              >
-                {updateMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" />
-                )}
-                {updateMutation.isPending ? "Guardando..." : "Guardar"}
-              </Button>
-            </div>
+        <BottomBar>
+          <div className="flex items-center justify-between gap-4">
+            <p className="shrink-0 font-bold tabular-nums">
+              {effectiveSelectedOrderIds.length}{" "}
+              {effectiveSelectedOrderIds.length === 1 ? "pedido" : "pedidos"}
+            </p>
+            <Button
+              onClick={handleSaveChanges}
+              disabled={isOffline || selectedOrderIds.length === 0 || updateMutation.isPending}
+              className="h-14 flex-1 rounded-2xl text-base font-bold"
+            >
+              {updateMutation.isPending && <Loader2 className="animate-spin" />}
+              {updateMutation.isPending ? "Guardando…" : "Guardar"}
+            </Button>
           </div>
-        </div>
+        </BottomBar>
       )}
     </div>
   );

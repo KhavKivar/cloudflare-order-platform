@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { Plus, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
+import { FloatingAction } from "@/components/floating-action";
 import { SearchField } from "@/components/search-field/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOrders, type OrderListItem } from "@/features/orders/api/get-orders";
@@ -221,14 +222,7 @@ export default function OrdersListPage() {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => navigate("/order/new")}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex h-14 items-center gap-2 rounded-full bg-primary pr-6 pl-5 text-base font-bold text-primary-foreground shadow-lg shadow-primary/30 active:scale-95 transition touch-manipulation"
-      >
-        <Plus className="h-5 w-5" />
-        Nuevo pedido
-      </button>
+      <FloatingAction label="Nuevo pedido" onClick={() => navigate("/order/new")} />
     </div>
   );
 }
