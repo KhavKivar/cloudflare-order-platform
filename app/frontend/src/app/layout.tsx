@@ -92,21 +92,9 @@ export default function Layout() {
         return { title: "Ventas" };
       case "/order/new":
         return {
-          title: "Nuevo pedido manual",
+          title: "Nuevo pedido",
           showBack: true,
           backTo: "/order",
-        };
-      case "/order/new/select-client":
-        return {
-          title: "Seleccionar Cliente",
-          showBack: true,
-          backTo: "/order/new",
-        };
-      case "/order/new/select-product":
-        return {
-          title: "Catálogo de Productos",
-          showBack: true,
-          backTo: "/order/new",
         };
       case "/purchase-order":
         return { title: "Compras" };

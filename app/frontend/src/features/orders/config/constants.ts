@@ -2,7 +2,7 @@ import { getClients } from "@/features/client/api/get-clients";
 import { getOrder } from "@/features/orders/api/get-order";
 import { getOrders } from "@/features/orders/api/get-orders";
 import httpClient from "@/lib/api-provider";
-import type { Product } from "@/features/orders/api/product.schema";
+import type { Product } from "@/features/products/api/product.schema";
 
 export type ProductsResponse = { products: Product[] };
 

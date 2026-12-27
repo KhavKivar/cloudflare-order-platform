@@ -8,7 +8,7 @@ import {
   type ProductsResponse,
 } from "@/features/orders/config/constants";
 import type { OrderCreateDto } from "@/features/orders/api/order.schema";
-import type { Product } from "@/features/orders/api/product.schema";
+import type { Product } from "@/features/products/api/product.schema";
 import { updateOrder } from "@/features/orders/api/update-order";
 import { useOrderDraftStore } from "@/features/orders/state/use-order-draft";
 import { useOfflineStatus } from "@/hooks/use-offline";

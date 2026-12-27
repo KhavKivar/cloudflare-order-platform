@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Package, Search } from "lucide-react";
 
 import httpClient from "@/lib/api-provider";
-import type { Product } from "@/features/orders/api/product.schema";
+import type { Product } from "@/features/products/api/product.schema";
 import { formatChileanPeso } from "@/utils/format-currency";
 import { matchesSearch } from "@/utils/search";
 import { useOrderDraftStore } from "@/features/orders/state/use-order-draft";

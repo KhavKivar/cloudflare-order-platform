@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { Client } from "@/features/client/api/client.schema";
 import type { OrderCreateDto } from "@/features/orders/api/order.schema";
-import type { Product } from "@/features/orders/api/product.schema";
+import type { Product } from "@/features/products/api/product.schema";
 
 type OrderDraft = {
   order?: OrderCreateDto;

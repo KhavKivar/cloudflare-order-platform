@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import axios from "axios";
-import { Plus, Search, ShoppingBag, X } from "lucide-react";
+import { Plus, ShoppingBag } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
+import { SearchField } from "@/components/search-field/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deleteOrder } from "@/features/orders/api/delete-order";
 import { getOrders, type OrderListItem } from "@/features/orders/api/get-orders";
@@ -133,27 +134,11 @@ export default function OrdersListPage() {
     <div className="min-h-screen bg-background">
       <div className="sticky top-16 z-30 border-b border-border/40 bg-background/95 px-4 pt-3 pb-2 backdrop-blur-xl">
         <div className="mx-auto max-w-2xl">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
-            <input
-              type="search"
-              inputMode="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={searchByProduct ? "Buscar producto…" : "Buscar cliente o número…"}
-              className="h-12 w-full rounded-2xl border border-border/60 bg-card pr-11 pl-11 text-base outline-none placeholder:text-muted-foreground/50 focus:border-primary/50"
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Borrar búsqueda"
-                onClick={() => setSearch("")}
-                className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground active:bg-muted"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder={searchByProduct ? "Buscar producto…" : "Buscar cliente o número…"}
+          />
 
           <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
             {ORDER_FILTERS.map((option) => {
