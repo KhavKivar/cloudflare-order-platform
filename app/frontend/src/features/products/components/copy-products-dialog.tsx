@@ -55,7 +55,7 @@ export function CopyProductsDialog({ products }: { products: Product[] }) {
           g.label.toUpperCase(),
           ...g.items.map(
             (p) =>
-              `• ${p.name}${p.sizeMl ? ` ${p.sizeMl} ml` : ""}: ${formatChileanPeso(p.sellPriceClient)}`,
+              `• ${p.name.trim()}: ${formatChileanPeso(p.sellPriceClient)}`,
           ),
         ].join("\n"),
       )
