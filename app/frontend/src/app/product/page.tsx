@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import { FloatingAction } from "@/components/floating-action";
+import { HidingBar } from "@/components/hiding-bar";
 import { SearchField } from "@/components/search-field/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { queryKeys } from "@/features/orders/config/constants";
@@ -36,14 +37,14 @@ export default function ProductListPage() {
 
   return (
     <div>
-      <div className="sticky top-16 z-30 border-b border-border/40 bg-background/95 px-4 py-3 backdrop-blur-xl">
+      <HidingBar>
         <div className="mx-auto flex max-w-2xl gap-2">
           <div className="min-w-0 flex-1">
             <SearchField value={search} onChange={setSearch} placeholder="Nombre o tipo…" />
           </div>
           {products.length > 0 && <CopyProductsDialog products={products} />}
         </div>
-      </div>
+      </HidingBar>
 
       <div className="mx-auto max-w-2xl px-4 pb-24">
         {isPending && (

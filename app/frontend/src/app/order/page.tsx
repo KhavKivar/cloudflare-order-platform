@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import { FloatingAction } from "@/components/floating-action";
+import { HidingBar } from "@/components/hiding-bar";
 import { SearchField } from "@/components/search-field/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOrders, type OrderListItem } from "@/features/orders/api/get-orders";
@@ -16,7 +17,6 @@ import {
   orderFilterFrom,
 } from "@/features/orders/lib/order-filters";
 import { useDebounce } from "@/hooks/use-debounce";
-import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
 import { cn } from "@/lib/utils";
 import { dayLabel, localDayKey } from "@/utils/local-day";
 import { matchesSearch } from "@/utils/search";
@@ -50,7 +50,6 @@ export default function OrdersListPage() {
   const [search, setSearch] = useState("");
   const [searchByProduct, setSearchByProduct] = useState(false);
   const debouncedSearch = useDebounce(search, 300);
-  const hideFilters = useHideOnScroll();
 
   const { data, isPending, isFetching, error } = useQuery({
     queryKey: queryKeys.orders,
@@ -86,13 +85,7 @@ export default function OrdersListPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div
-        inert={hideFilters}
-        className={cn(
-          "sticky top-16 z-30 border-b border-border/40 bg-background/95 px-4 pt-3 pb-2 backdrop-blur-xl transition duration-200 motion-reduce:transition-none",
-          hideFilters && "-translate-y-full opacity-0",
-        )}
-      >
+      <HidingBar>
         <div className="mx-auto max-w-2xl">
           <SearchField
             value={search}
@@ -100,7 +93,7 @@ export default function OrdersListPage() {
             placeholder={searchByProduct ? "Buscar producto…" : "Buscar cliente o número…"}
           />
 
-          <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4">
             {ORDER_FILTERS.map((option) => {
               const count = orders.filter((order) => option.matches(order)).length;
               const isActive = filter === option.value;
@@ -150,7 +143,7 @@ export default function OrdersListPage() {
         {isFetching && !isPending && (
           <div className="absolute inset-x-0 bottom-0 h-0.5 animate-pulse bg-primary/60" />
         )}
-      </div>
+      </HidingBar>
 
       <div className="mx-auto max-w-2xl px-4 pt-2 pb-28">
         {isPending && (

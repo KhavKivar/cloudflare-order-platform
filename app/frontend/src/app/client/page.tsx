@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import { FloatingAction } from "@/components/floating-action";
+import { HidingBar } from "@/components/hiding-bar";
 import { SearchField } from "@/components/search-field/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Client } from "@/features/client/api/client.schema";
@@ -31,11 +32,11 @@ export default function ClientListPage() {
 
   return (
     <div>
-      <div className="sticky top-16 z-30 border-b border-border/40 bg-background/95 px-4 py-3 backdrop-blur-xl">
+      <HidingBar>
         <div className="mx-auto max-w-2xl">
           <SearchField value={search} onChange={setSearch} placeholder="Nombre, dirección o teléfono…" />
         </div>
-      </div>
+      </HidingBar>
 
       <div className="mx-auto max-w-2xl px-4 pb-24">
         {isPending && (
