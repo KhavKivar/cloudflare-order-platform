@@ -16,6 +16,7 @@ import {
   orderFilterFrom,
 } from "@/features/orders/lib/order-filters";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
 import { cn } from "@/lib/utils";
 import { dayLabel, localDayKey } from "@/utils/local-day";
 import { matchesSearch } from "@/utils/search";
@@ -49,6 +50,7 @@ export default function OrdersListPage() {
   const [search, setSearch] = useState("");
   const [searchByProduct, setSearchByProduct] = useState(false);
   const debouncedSearch = useDebounce(search, 300);
+  const hideFilters = useHideOnScroll();
 
   const { data, isPending, isFetching, error } = useQuery({
     queryKey: queryKeys.orders,
@@ -84,7 +86,13 @@ export default function OrdersListPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="sticky top-16 z-30 border-b border-border/40 bg-background/95 px-4 pt-3 pb-2 backdrop-blur-xl">
+      <div
+        inert={hideFilters}
+        className={cn(
+          "sticky top-16 z-30 border-b border-border/40 bg-background/95 px-4 pt-3 pb-2 backdrop-blur-xl transition duration-200 motion-reduce:transition-none",
+          hideFilters && "-translate-y-full opacity-0",
+        )}
+      >
         <div className="mx-auto max-w-2xl">
           <SearchField
             value={search}
