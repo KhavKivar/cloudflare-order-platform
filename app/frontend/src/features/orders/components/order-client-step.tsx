@@ -11,7 +11,7 @@ type Props = {
   onSelect: (client: Client) => void;
 };
 
-export function NewOrderClientStep({ clients, recentClients, onSelect }: Props) {
+export function OrderClientStep({ clients, recentClients, onSelect }: Props) {
   const [search, setSearch] = useState("");
   const isSearching = search.trim() !== "";
   const matches = clients

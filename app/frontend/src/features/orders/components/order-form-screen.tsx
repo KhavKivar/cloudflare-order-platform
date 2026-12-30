@@ -13,8 +13,7 @@ import { formatChileanPeso } from "@/utils/format-currency";
 type Props = {
   orderId: number | null;
   localName: string;
-  // Solo al crear: un pedido ya hecho no cambia de cliente.
-  onChangeClient?: () => void;
+  onChangeClient: () => void;
   products: Product[];
   lines: NewOrderLine[];
   confirmLabel: string;
@@ -50,15 +49,13 @@ export function OrderFormScreen({
           </p>
           <p className="break-words font-bold leading-snug">{localName}</p>
         </div>
-        {onChangeClient && (
-          <button
-            type="button"
-            onClick={onChangeClient}
-            className="h-11 shrink-0 rounded-xl px-3 text-sm font-bold text-primary active:bg-primary/10"
-          >
-            Cambiar
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onChangeClient}
+          className="h-11 shrink-0 rounded-xl px-3 text-sm font-bold text-primary active:bg-primary/10"
+        >
+          Cambiar
+        </button>
       </div>
 
       {lines.length > 0 && (

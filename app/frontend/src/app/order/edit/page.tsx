@@ -9,17 +9,20 @@ import type { OrdersResponse } from "@/features/orders/api/get-orders";
 import { updateOrder } from "@/features/orders/api/update-order";
 import { OrderFormScreen } from "@/features/orders/components/order-form-screen";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
+import { purchaseOrderKeys } from "@/features/purchase-orders/config/constants";
 
 export default function OrderEditPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { order, lines } = useOutletContext<EditOrderForm>();
+  const { order, localName, changedClient, lines } = useOutletContext<EditOrderForm>();
   const productsQuery = useQuery({ queryKey: queryKeys.products, queryFn: queryFns.products });
 
   const products = productsQuery.data?.products ?? [];
 
+  const clientId = changedClient ? Number(changedClient.id) : order.clientId;
+
   const mutation = useMutation({
-    mutationFn: () => updateOrder(order.orderId, { clientId: order.clientId, items: lines }),
+    mutationFn: () => updateOrder(order.orderId, { clientId, items: lines }),
     onSuccess: () => {
       // Se escriben en la caché para que Ventas no muestre un instante el pedido anterior.
       const savedLines = lines.map((line) => {
@@ -32,18 +35,29 @@ export default function OrderEditPage() {
           buyPriceSupplier: product?.buyPriceSupplier ?? 0,
         };
       });
+      const savedClient = changedClient && {
+        localName: changedClient.localName,
+        phone: changedClient.phone,
+        address: changedClient.address,
+      };
       queryClient.setQueryData<OrdersResponse>(
         queryKeys.orders,
         (old) =>
           old && {
-            orders: old.orders.map((o) => (o.orderId === order.orderId ? { ...o, lines: savedLines } : o)),
+            orders: old.orders.map((o) =>
+              o.orderId === order.orderId ? { ...o, ...savedClient, lines: savedLines } : o,
+            ),
           },
       );
       queryClient.setQueryData<OrderDetail>(
         queryKeys.order(order.orderId),
-        (old) => old && { ...old, lines: savedLines },
+        (old) => old && { ...old, ...savedClient, clientId, lines: savedLines },
       );
       queryClient.invalidateQueries({ queryKey: queryKeys.orders });
+      // El detalle de la compra muestra el nombre del cliente.
+      if (order.purchaseOrderId !== null) {
+        queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(order.purchaseOrderId) });
+      }
       toast.success(`Pedido #${order.orderId} actualizado`);
       navigate("/order", { replace: true });
     },
@@ -61,7 +75,8 @@ export default function OrderEditPage() {
   return (
     <OrderFormScreen
       orderId={order.orderId}
-      localName={order.localName ?? "Cliente"}
+      localName={localName}
+      onChangeClient={() => navigate(`/order/${order.orderId}/edit/client`)}
       products={products}
       lines={lines}
       confirmLabel="Actualizar pedido"

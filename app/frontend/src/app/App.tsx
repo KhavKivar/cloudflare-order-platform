@@ -8,6 +8,7 @@ import Home from "./home/page";
 import Layout from "./layout";
 
 import OrderEditPage from "./order/edit/page";
+import OrderEditClientPage from "./order/edit/client/page";
 import EditOrderLayout from "./order/edit/layout";
 import OrderCreatePage from "./order/new/page";
 import OrderAmountPage from "./order/form/product/amount/page";
@@ -72,6 +73,7 @@ function App() {
             </Route>
             <Route path="/order/:id/edit" element={<EditOrderLayout />}>
               <Route index element={<OrderEditPage />} />
+              <Route path="client" element={<OrderEditClientPage />} />
               <Route path="product" element={<OrderProductPage />} />
               <Route path="product/:productId" element={<OrderAmountPage />} />
             </Route>

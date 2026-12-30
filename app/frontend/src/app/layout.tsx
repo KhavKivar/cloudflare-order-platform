@@ -50,6 +50,12 @@ export default function Layout() {
         showBack: true,
       };
     }
+    if (/^\/order\/\d+\/edit\/client$/.test(location.pathname)) {
+      return {
+        title: "Cambiar cliente",
+        showBack: true,
+      };
+    }
     if (/^\/client\/[^/]+\/edit$/.test(location.pathname)) {
       return {
         title: "Editar cliente",

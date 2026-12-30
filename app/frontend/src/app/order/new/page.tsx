@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createOrder } from "@/features/orders/api/create-order";
 import type { OrderListItem, OrdersResponse } from "@/features/orders/api/get-orders";
-import { NewOrderClientStep } from "@/features/orders/components/new-order-client-step";
+import { OrderClientStep } from "@/features/orders/components/order-client-step";
 import { OrderFormScreen } from "@/features/orders/components/order-form-screen";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
 import { recentClientsFrom } from "@/features/orders/lib/client-history";
@@ -87,7 +87,7 @@ export default function OrderCreatePage() {
 
   if (!client) {
     return (
-      <NewOrderClientStep
+      <OrderClientStep
         clients={clients}
         recentClients={recentClientsFrom(orders, clients)}
         onSelect={(selected) => {

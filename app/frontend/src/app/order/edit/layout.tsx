@@ -5,12 +5,19 @@ import { Outlet, useNavigate, useParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Client } from "@/features/client/api/client.schema";
 import type { OrderDetail } from "@/features/orders/api/get-order";
 import { queryFns, queryKeys } from "@/features/orders/config/constants";
 import type { OrderForm } from "@/features/orders/state/order-form-context";
 import { type NewOrderLine, withLine, withoutLine } from "@/features/orders/state/use-new-order";
 
-export type EditOrderForm = OrderForm & { order: OrderDetail };
+export type EditOrderForm = OrderForm & {
+  order: OrderDetail;
+  localName: string;
+  // null mientras el pedido sigue con su cliente.
+  changedClient: Client | null;
+  changeClient: (client: Client) => void;
+};
 
 export default function EditOrderLayout() {
   const navigate = useNavigate();
@@ -46,6 +53,7 @@ export default function EditOrderLayout() {
 // Los cambios viven aquí mientras se pasa por el catálogo, y se pierden al salir de editar.
 function EditOrderOutlet({ order }: { order: OrderDetail }) {
   const [changedLines, setChangedLines] = useState<NewOrderLine[] | null>(null);
+  const [changedClient, changeClient] = useState<Client | null>(null);
   const lines =
     changedLines ??
     order.lines.map(({ productId, quantity, pricePerUnit }) => ({ productId, quantity, pricePerUnit }));
@@ -56,7 +64,9 @@ function EditOrderOutlet({ order }: { order: OrderDetail }) {
         {
           order,
           orderId: order.orderId,
-          localName: order.localName ?? "Cliente",
+          localName: changedClient?.localName ?? order.localName ?? "Cliente",
+          changedClient,
+          changeClient,
           lines,
           saveLine: (line) => setChangedLines(withLine(lines, line)),
           removeLine: (productId) => setChangedLines(withoutLine(lines, productId)),
