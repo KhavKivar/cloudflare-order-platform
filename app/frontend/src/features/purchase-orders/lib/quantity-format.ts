@@ -23,6 +23,20 @@ export const formatQuantityFor200ml = (
   return `${cajas} ${cajas === 1 ? "caja" : "cajas"} + ${resto} un (${quantity} un)`;
 };
 
+type QuantityLine = {
+  productName: string | null;
+  quantity: number;
+  sizeMl?: number | null;
+  batchSize?: number | null;
+};
+
+export const formatQuantity = (line: QuantityLine) =>
+  formatQuantityFor200ml(line.quantity, line.batchSize, line.sizeMl, line.productName) ??
+  `${line.quantity} un`;
+
+export const formatCopyLineWithoutPrice = (line: QuantityLine & { productName: string }) =>
+  `• ${line.productName.trim()}: ${formatQuantity(line)}`;
+
 export const formatCopyLine = (
   line: { productName: string; quantity: number; buyPriceSupplier: number; sizeMl?: number | null; batchSize?: number | null },
 ): string => {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Copy, Loader2, Pencil } from "lucide-react";
+import { AlertCircle, ClipboardList, Copy, Loader2, Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -36,7 +36,7 @@ import {
   PURCHASE_ORDER_STATUS_STYLES,
   SELECTABLE_PURCHASE_ORDER_STATUSES,
 } from "@/features/purchase-orders/lib/purchase-order-status";
-import { formatCopyLine } from "@/features/purchase-orders/lib/quantity-format";
+import { formatCopyLine, formatCopyLineWithoutPrice } from "@/features/purchase-orders/lib/quantity-format";
 
 // --- TYPES & HELPERS ---
 
@@ -342,6 +342,18 @@ export default function PurchaseOrderDetailPage() {
   const displayLines = isEditing ? editConsolidated : pricedConsolidated;
   const displayTotal = isEditing ? editConsolidatedTotal : consolidatedTotal;
 
+  const copyText = async (text: string, success: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(success);
+    } catch {
+      toast.error("No se pudo copiar");
+    }
+  };
+
+  const handleCopyWithoutPrices = () =>
+    copyText(displayLines.map(formatCopyLineWithoutPrice).join("\n"), "Productos copiados sin precios");
+
   const handleCopy = () => {
     if (!purchaseOrder) return;
     const orderText = [
@@ -353,12 +365,7 @@ export default function PurchaseOrderDetailPage() {
       `💰 Total: ${formatChileanPeso(displayTotal)}`,
       "Total a pedir al proveedor",
     ].join("\n");
-    try {
-      navigator.clipboard.writeText(orderText);
-      toast.success("Orden copiada al portapapeles");
-    } catch {
-      toast.error("Error al copiar");
-    }
+    return copyText(orderText, "Orden copiada al portapapeles");
   };
 
   return (
@@ -420,8 +427,18 @@ export default function PurchaseOrderDetailPage() {
             </div>
             <div className="flex divide-x divide-border/60 border-t border-border/60">
               <CardAction icon={Copy} label="Copiar detalles" onClick={handleCopy} />
-              {!isEditing && <CardAction icon={Pencil} label="Modificar" onClick={handleStartEdit} />}
+              <CardAction
+                icon={ClipboardList}
+                label="Copiar sin precios"
+                onClick={handleCopyWithoutPrices}
+                disabled={displayLines.length === 0}
+              />
             </div>
+            {!isEditing && (
+              <div className="flex border-t border-border/60">
+                <CardAction icon={Pencil} label="Modificar" onClick={handleStartEdit} />
+              </div>
+            )}
           </section>
 
           {!isEditing && purchasePriceDifferences.length > 0 && (
